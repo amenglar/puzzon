@@ -1,4 +1,5 @@
 import { app, BrowserWindow, nativeTheme, Tray, Menu, nativeImage, shell } from 'electron'
+import type { UiPreferences } from '@termdock/core'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -58,13 +59,10 @@ const DEFAULT_WINDOW_BOUNDS = {
 } as const
 const DEFAULT_UI_PREFERENCES = {
   theme: 'default-dark',
-  locale: 'zhCN'
+  locale: 'zhCN',
+  terminalFontFamily: '"SF Mono", Menlo, Consolas, monospace',
+  terminalFontSize: 13
 } as const
-
-type UiPreferences = {
-  theme: 'default-dark' | 'default-light'
-  locale: 'zhCN' | 'enUS'
-}
 
 let uiPreferences: UiPreferences = { ...DEFAULT_UI_PREFERENCES }
 let ipcServices: ReturnType<typeof registerIpcHandlers> | null = null
@@ -137,9 +135,18 @@ async function openLogsDirectory() {
 }
 
 function normalizeUiPreferences(input?: Partial<UiPreferences> | null): UiPreferences {
+  const terminalFontFamily = typeof input?.terminalFontFamily === 'string' && input.terminalFontFamily.trim()
+    ? input.terminalFontFamily.trim()
+    : DEFAULT_UI_PREFERENCES.terminalFontFamily
+  const terminalFontSize = typeof input?.terminalFontSize === 'number' && Number.isFinite(input.terminalFontSize)
+    ? Math.min(28, Math.max(9, Math.round(input.terminalFontSize)))
+    : DEFAULT_UI_PREFERENCES.terminalFontSize
+
   return {
     theme: input?.theme === 'default-light' ? 'default-light' : 'default-dark',
-    locale: input?.locale === 'enUS' ? 'enUS' : 'zhCN'
+    locale: input?.locale === 'enUS' ? 'enUS' : 'zhCN',
+    terminalFontFamily,
+    terminalFontSize
   }
 }
 

@@ -128,7 +128,9 @@
 :root[data-theme='default-light'] .ssh-grid select,
 :root[data-theme='default-light'] .ssh-grid textarea,
 :root[data-theme='default-light'] .connection-form input,
-:root[data-theme='default-light'] .connection-form select {
+:root[data-theme='default-light'] .connection-form select,
+:root[data-theme='default-light'] .settings-field input,
+:root[data-theme='default-light'] .settings-segmented button {
   background: #f7f8fa;
   border-color: var(--border-light);
   color: var(--text-main);
@@ -144,8 +146,14 @@
   background: var(--button-primary-hover);
 }
 
+:root[data-theme='default-light'] .settings-terminal-preview {
+  background: #f7f8fa;
+  color: var(--text-main);
+}
+
 :root[data-theme='default-light'] .fs-tab.active,
 :root[data-theme='default-light'] .file-tabs button.active,
+:root[data-theme='default-light'] .settings-segmented button.active,
 :root[data-theme='default-light'] .transfer-segments button.active,
 :root[data-theme='default-light'] .transfer-segments button:hover,
 :root[data-theme='default-light'] .mini-tabs span.active,
@@ -451,12 +459,14 @@
   box-shadow: none;
 }
 
-:root[data-theme='default-light'] .transfer-summary-button {
+:root[data-theme='default-light'] .transfer-summary-button,
+:root[data-theme='default-light'] .transfer-collapse-button {
   background: transparent;
   color: var(--text-muted);
 }
 
-:root[data-theme='default-light'] .transfer-summary-button:hover {
+:root[data-theme='default-light'] .transfer-summary-button:hover,
+:root[data-theme='default-light'] .transfer-collapse-button:hover {
   border-color: var(--border-light);
   background: #eef2f7;
   color: var(--text-main);

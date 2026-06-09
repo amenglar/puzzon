@@ -1,12 +1,13 @@
 import { BrowserWindow } from 'electron'
 import type { WebContents } from 'electron'
+import type { UiPreferences } from '@termdock/core'
 import type { LocalFilesService } from '../services/local-files-service.js'
 import type { WorkspaceService } from '../services/workspace-service.js'
 
 export interface IpcWindowOptions {
   getMainWindow(): BrowserWindow | null
-  getUiPreferences(): { theme: 'default-dark' | 'default-light'; locale: 'zhCN' | 'enUS' }
-  setUiPreferences(input: Partial<{ theme: 'default-dark' | 'default-light'; locale: 'zhCN' | 'enUS' }>): { theme: 'default-dark' | 'default-light'; locale: 'zhCN' | 'enUS' }
+  getUiPreferences(): UiPreferences
+  setUiPreferences(input: Partial<UiPreferences>): UiPreferences
   openConnectionManagerWindow(parent: BrowserWindow): void
   openCommandManagerWindow(parent: BrowserWindow): void
   openConnectionFormWindow(parent: BrowserWindow, mode: 'create' | 'edit', profileId?: string): void

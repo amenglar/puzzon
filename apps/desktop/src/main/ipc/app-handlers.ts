@@ -1,11 +1,11 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import type { ConnectionFormMode, FileEditorWindowInput } from '@termdock/core'
+import type { ConnectionFormMode, FileEditorWindowInput, UiPreferences } from '@termdock/core'
 import type { IpcWindowOptions } from './types.js'
 
 export function registerAppHandlers(options: IpcWindowOptions) {
   ipcMain.handle('app:getUiPreferences', () => options.getUiPreferences())
 
-  ipcMain.handle('app:setUiPreferences', (_event, input: Partial<{ theme: 'default-dark' | 'default-light'; locale: 'zhCN' | 'enUS' }>) => {
+  ipcMain.handle('app:setUiPreferences', (_event, input: Partial<UiPreferences>) => {
     return options.setUiPreferences(input)
   })
 

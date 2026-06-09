@@ -112,18 +112,25 @@ export function TerminalView({
   tabId,
   bootText,
   connected = false,
+  fontFamily = '"SF Mono", Menlo, Consolas, monospace',
+  fontSize = 13,
   onStatus
 }: {
   tabId: string
   bootText: string
   connected?: boolean
+  fontFamily?: string
+  fontSize?: number
   onStatus?(message: string | null): void
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const terminalRef = useRef<Terminal | null>(null)
+  const fitAddonRef = useRef<FitAddon | null>(null)
   const searchAddonRef = useRef<SearchAddon | null>(null)
   const findInputRef = useRef<HTMLInputElement | null>(null)
   const bootTextRef = useRef(bootText)
+  const fontFamilyRef = useRef(fontFamily)
+  const fontSizeRef = useRef(fontSize)
   const renderedTranscriptRef = useRef('')
   const pendingWriteRef = useRef('')
   const writeFrameRef = useRef<number | null>(null)
@@ -151,6 +158,11 @@ export function TerminalView({
   const [activeFindIndex, setActiveFindIndex] = useState(-1)
   const [findCaseSensitive, setFindCaseSensitive] = useState(false)
   const [findRegex, setFindRegex] = useState(false)
+
+  useEffect(() => {
+    fontFamilyRef.current = fontFamily
+    fontSizeRef.current = fontSize
+  }, [fontFamily, fontSize])
   const isMac = window.termdock?.platform === 'darwin'
 
   const shortcuts = {
@@ -503,13 +515,26 @@ export function TerminalView({
   }
 
   useEffect(() => {
+    const terminal = terminalRef.current
+    const fitAddon = fitAddonRef.current
+    if (!terminal || !fitAddon) {
+      return
+    }
+
+    terminal.options.fontFamily = fontFamily
+    terminal.options.fontSize = fontSize
+    syncTerminalSize(fitAddon, terminal, { force: true, preserveVisibleBuffer: true })
+    terminal.refresh(0, Math.max(terminal.rows - 1, 0))
+  }, [fontFamily, fontSize])
+
+  useEffect(() => {
     if (!hostRef.current) {
       return
     }
 
     const terminal = new Terminal({
-      fontFamily: '"SF Mono", Menlo, Consolas, monospace',
-      fontSize: 13,
+      fontFamily: fontFamilyRef.current,
+      fontSize: fontSizeRef.current,
       lineHeight: 1.05,
       cursorBlink: true,
       allowProposedApi: true,
@@ -531,6 +556,7 @@ export function TerminalView({
     terminal.unicode.activeVersion = '11'
     terminal.open(hostRef.current)
     terminalRef.current = terminal
+    fitAddonRef.current = fitAddon
     searchAddonRef.current = searchAddon
 
     const searchResultsDisposable = searchAddon.onDidChangeResults(({ resultIndex, resultCount }) => {
@@ -818,6 +844,7 @@ export function TerminalView({
       window.removeEventListener('focus', onWindowFocus)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       searchAddonRef.current = null
+      fitAddonRef.current = null
       terminalRef.current = null
       terminal.dispose()
     }

@@ -16,6 +16,10 @@ export type AppIconName =
   | 'disk'
   | 'history'
   | 'refresh'
+  | 'eye'
+  | 'eyeOff'
+  | 'chevronDown'
+  | 'chevronUp'
   | 'upload'
   | 'download'
   | 'flash'
@@ -158,6 +162,26 @@ export function AppIcon({
           <path {...commonProps} d="M3.2 10A4.9 4.9 0 0 0 11.6 11.8" />
           <path {...commonProps} d="M11.8 13.1v-2.8H9" />
         </>
+      ) : null}
+      {name === 'eye' ? (
+        <>
+          <path {...commonProps} d="M2.2 8s2-3.4 5.8-3.4S13.8 8 13.8 8s-2 3.4-5.8 3.4S2.2 8 2.2 8Z" />
+          <circle {...commonProps} cx="8" cy="8" r="1.7" />
+        </>
+      ) : null}
+      {name === 'eyeOff' ? (
+        <>
+          <path {...commonProps} d="M2.2 8s2-3.4 5.8-3.4c.8 0 1.5.1 2.1.4" />
+          <path {...commonProps} d="M12.5 6.2c.9.8 1.3 1.8 1.3 1.8s-2 3.4-5.8 3.4c-.8 0-1.5-.1-2.1-.4" />
+          <path {...commonProps} d="m3 3 10 10" />
+          <path {...commonProps} d="M6.9 6.9a1.7 1.7 0 0 0 2.2 2.2" />
+        </>
+      ) : null}
+      {name === 'chevronDown' ? (
+        <path {...commonProps} d="m4 6.2 4 4 4-4" />
+      ) : null}
+      {name === 'chevronUp' ? (
+        <path {...commonProps} d="m4 9.8 4-4 4 4" />
       ) : null}
       {name === 'download' ? (
         <>

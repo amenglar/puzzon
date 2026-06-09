@@ -7,6 +7,7 @@ import type {
   LocalFileItem,
   RemoteFileItem,
   SessionSnapshot,
+  UiPreferences,
   WorkspaceTab
 } from '@termdock/core'
 import type { DragEvent } from 'react'
@@ -27,6 +28,7 @@ export function WorkspaceStage({
   tabs,
   commandFolders,
   commandTemplates,
+  uiPreferences,
   folders,
   isBusy,
   localItems,
@@ -69,6 +71,7 @@ export function WorkspaceStage({
   tabs: WorkspaceTab[]
   commandFolders: CommandFolder[]
   commandTemplates: CommandTemplate[]
+  uiPreferences: Pick<UiPreferences, 'terminalFontFamily' | 'terminalFontSize'>
   folders: ConnectionFolder[]
   isBusy: boolean
   localItems: LocalFileItem[]
@@ -116,6 +119,7 @@ export function WorkspaceStage({
         tabs={tabs}
         commandFolders={commandFolders}
         commandTemplates={commandTemplates}
+        uiPreferences={uiPreferences}
         isBusy={isBusy}
         localItems={localItems}
         localPath={localPath}

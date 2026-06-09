@@ -6,6 +6,7 @@ import type {
   LocalFileItem,
   RemoteFileItem,
   SessionSnapshot,
+  UiPreferences,
   WorkspaceTab
 } from '@termdock/core'
 import { TerminalView } from '../../components/TerminalView'
@@ -24,6 +25,7 @@ export function SessionWorkspace({
   remoteCutPaths,
   commandFolders,
   commandTemplates,
+  uiPreferences,
   isBusy,
   onCopyItems,
   onCutItems,
@@ -61,6 +63,7 @@ export function SessionWorkspace({
   remoteCutPaths: string[]
   commandFolders: CommandFolder[]
   commandTemplates: CommandTemplate[]
+  uiPreferences: Pick<UiPreferences, 'terminalFontFamily' | 'terminalFontSize'>
   isBusy: boolean
   onCopyItems(pane: 'local' | 'remote', items: Array<LocalFileItem | RemoteFileItem>): void
   onCutItems(pane: 'local' | 'remote', items: Array<LocalFileItem | RemoteFileItem>): void
@@ -88,6 +91,8 @@ export function SessionWorkspace({
 }) {
   const isFileOnly = activeTab.layout === 'file-only'
   const [filePanelHeight, setFilePanelHeight] = useState(218)
+  const [isFilePanelCollapsed, setIsFilePanelCollapsed] = useState(false)
+  const expandedFilePanelHeightRef = useRef(218)
   const workspaceRef = useRef<HTMLElement | null>(null)
   const isResizingFilePanel = useRef(false)
   const hasUserResizedFilePanel = useRef(false)
@@ -102,7 +107,7 @@ export function SessionWorkspace({
   }
 
   const syncFilePanelHeight = (mode: 'align' | 'clamp') => {
-    if (isFileOnly || !workspaceRef.current || isResizingFilePanel.current) {
+    if (isFileOnly || isFilePanelCollapsed || !workspaceRef.current || isResizingFilePanel.current) {
       return
     }
 
@@ -117,7 +122,10 @@ export function SessionWorkspace({
         const nextHeight = workspaceRect.bottom - diskHeadRect.top
         const clampedHeight = clampFilePanelHeight(workspaceRect.height, nextHeight)
         
-        setFilePanelHeight((prev) => prev === clampedHeight ? prev : clampedHeight)
+        setFilePanelHeight((prev) => {
+          expandedFilePanelHeightRef.current = clampedHeight
+          return prev === clampedHeight ? prev : clampedHeight
+        })
         isSnappedToDiskHead.current = true
         return
       }
@@ -125,12 +133,13 @@ export function SessionWorkspace({
 
     setFilePanelHeight((prev) => {
       const clampedHeight = clampFilePanelHeight(workspaceRect.height, prev)
+      expandedFilePanelHeightRef.current = clampedHeight
       return prev === clampedHeight ? prev : clampedHeight
     })
   }
 
   useEffect(() => {
-    if (isFileOnly) {
+    if (isFileOnly || isFilePanelCollapsed) {
       return
     }
 
@@ -158,6 +167,7 @@ export function SessionWorkspace({
       dragFrame = window.requestAnimationFrame(() => {
         setFilePanelHeight((prev) => {
           const clamped = clampFilePanelHeight(height, nextHeight)
+          expandedFilePanelHeightRef.current = clamped
           return prev === clamped ? prev : clamped
         })
       })
@@ -186,14 +196,15 @@ export function SessionWorkspace({
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
-  }, [isFileOnly])
+  }, [isFileOnly, isFilePanelCollapsed])
 
   useEffect(() => {
     hasUserResizedFilePanel.current = false
+    setIsFilePanelCollapsed(false)
   }, [activeTab.id])
 
   useEffect(() => {
-    if (isFileOnly) {
+    if (isFileOnly || isFilePanelCollapsed) {
       return
     }
 
@@ -204,10 +215,10 @@ export function SessionWorkspace({
     })
 
     return () => window.cancelAnimationFrame(frame)
-  }, [isFileOnly, activeTab.id])
+  }, [isFileOnly, isFilePanelCollapsed, activeTab.id])
 
   useEffect(() => {
-    if (isFileOnly || !workspaceRef.current) {
+    if (isFileOnly || isFilePanelCollapsed || !workspaceRef.current) {
       return
     }
 
@@ -238,11 +249,32 @@ export function SessionWorkspace({
       resizeObserver.disconnect()
       window.removeEventListener('resize', syncAfterLayout)
     }
-  }, [isFileOnly, activeTab.id])
+  }, [isFileOnly, isFilePanelCollapsed, activeTab.id])
+
+  const toggleFilePanelCollapsed = () => {
+    if (isFileOnly) {
+      return
+    }
+
+    setIsFilePanelCollapsed((prev) => {
+      if (prev) {
+        setFilePanelHeight(expandedFilePanelHeightRef.current)
+        return false
+      }
+
+      expandedFilePanelHeightRef.current = Math.max(filePanelHeight, 80)
+      setFilePanelHeight(25)
+      isResizingFilePanel.current = false
+      dragStateRef.current = null
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      return true
+    })
+  }
 
   return (
     <section
-      className={`session-workspace ${isFileOnly ? 'file-only' : ''}`}
+      className={`session-workspace ${isFileOnly ? 'file-only' : ''} ${isFilePanelCollapsed ? 'file-panel-collapsed' : ''}`}
       ref={workspaceRef}
       style={{ '--file-panel-height': `${filePanelHeight}px` } as CSSProperties}
     >
@@ -253,10 +285,12 @@ export function SessionWorkspace({
             tabId={activeTab.id}
             bootText={activeSession.terminalTranscript ?? ''}
             connected={activeSession.connected === true}
+            fontFamily={uiPreferences.terminalFontFamily}
+            fontSize={uiPreferences.terminalFontSize}
           />
         </div>
       ) : null}
-      {!isFileOnly ? (
+      {!isFileOnly && !isFilePanelCollapsed ? (
         <div
           className="session-split-resizer"
           onMouseDown={() => {
@@ -286,6 +320,7 @@ export function SessionWorkspace({
         commandFolders={commandFolders}
         commandTemplates={commandTemplates}
         isBusy={isBusy}
+        isPanelCollapsed={isFilePanelCollapsed}
         localItems={localItems}
         localPath={localPath}
         canPasteToLocal={canPasteToLocal}
@@ -297,6 +332,7 @@ export function SessionWorkspace({
         onCutItems={onCutItems}
         onClearCutState={onClearCutState}
         onExecuteCommand={onExecuteCommand}
+        onTogglePanelCollapsed={toggleFilePanelCollapsed}
         onOpenCommandManager={onOpenCommandManager}
         onOpenLocalItem={onOpenLocalItem}
         onOpenLocalPath={onOpenLocalPath}

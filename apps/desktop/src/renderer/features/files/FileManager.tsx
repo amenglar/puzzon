@@ -129,12 +129,17 @@ function sortRemoteFiles(rows: RemoteFileItem[], sort: RemoteFileSortState) {
   return parentRow ? [parentRow, ...sortableRows] : sortableRows
 }
 
+function isHiddenFileRow(row: LocalFileItem | RemoteFileItem) {
+  return row.name !== '..' && row.name.startsWith('.')
+}
+
 export function FileManager({
   activeSession,
   activeTab,
   tabs,
   commandFolders,
   commandTemplates,
+  isPanelCollapsed = false,
   isBusy,
   localItems,
   localPath,
@@ -144,6 +149,7 @@ export function FileManager({
   localCutPaths,
   remoteCutPaths,
   onExecuteCommand,
+  onTogglePanelCollapsed,
   onOpenCommandManager,
   onCopyItems,
   onCutItems,
@@ -172,6 +178,7 @@ export function FileManager({
   tabs: WorkspaceTab[]
   commandFolders: CommandFolder[]
   commandTemplates: CommandTemplate[]
+  isPanelCollapsed?: boolean
   isBusy: boolean
   localItems: LocalFileItem[]
   localPath: string
@@ -181,6 +188,7 @@ export function FileManager({
   localCutPaths: string[]
   remoteCutPaths: string[]
   onExecuteCommand(commandId: string, args: string[], options: CommandExecutionOptions, scope: 'current' | 'all-ssh'): void
+  onTogglePanelCollapsed?(): void
   onOpenCommandManager(): void
   onCopyItems(pane: 'local' | 'remote', items: Array<LocalFileItem | RemoteFileItem>): void
   onCutItems(pane: 'local' | 'remote', items: Array<LocalFileItem | RemoteFileItem>): void
@@ -207,6 +215,7 @@ export function FileManager({
   const defaultRemoteSort = { field: 'name', direction: 'asc' } satisfies RemoteFileSortState
   const isRemoteConnected = activeSession.connected === true
   const [activeView, setActiveView] = useState<'file' | 'command'>('file')
+  const [showHiddenFiles, setShowHiddenFiles] = useState(false)
   const [localPaneWidth, setLocalPaneWidth] = useState(214)
   const [localPathInput, setLocalPathInput] = useState(localPath)
   const [remotePathInput, setRemotePathInput] = useState(activeSession.remotePath)
@@ -262,13 +271,35 @@ export function FileManager({
     setRemoteSort(defaultRemoteSort)
   }, [activeTab?.id])
 
+  const visibleLocalItems = useMemo(() => (
+    showHiddenFiles ? localItems : localItems.filter((item) => !isHiddenFileRow(item))
+  ), [localItems, showHiddenFiles])
+
   const sortedRemoteRows = useMemo(() => {
     if (!isRemoteConnected) {
       return []
     }
 
-    return sortRemoteFiles(activeSession.remoteFiles, remoteSort)
-  }, [activeSession.remoteFiles, isRemoteConnected, remoteSort])
+    const visibleRows = showHiddenFiles
+      ? activeSession.remoteFiles
+      : activeSession.remoteFiles.filter((item) => !isHiddenFileRow(item))
+
+    return sortRemoteFiles(visibleRows, remoteSort)
+  }, [activeSession.remoteFiles, isRemoteConnected, remoteSort, showHiddenFiles])
+
+  const visibleLocalPathKey = useMemo(() => visibleLocalItems.map((item) => item.path).join('\n'), [visibleLocalItems])
+  const visibleRemotePathKey = useMemo(() => sortedRemoteRows.map((item) => item.path).join('\n'), [sortedRemoteRows])
+
+  useEffect(() => {
+    setSelectedLocalPaths((prev) => {
+      const next = prev.filter((selectedPath) => visibleLocalItems.some((item) => item.path === selectedPath))
+      return areStringArraysEqual(prev, next) ? prev : next
+    })
+    setSelectedRemotePaths((prev) => {
+      const next = prev.filter((selectedPath) => sortedRemoteRows.some((item) => item.path === selectedPath))
+      return areStringArraysEqual(prev, next) ? prev : next
+    })
+  }, [sortedRemoteRows, visibleLocalItems, visibleLocalPathKey, visibleRemotePathKey])
 
   const selectedRemoteItems = activeSession.remoteFiles.filter((item) => selectedRemotePaths.includes(item.path))
   const selectedRemoteFileItems = selectedRemoteItems.filter((item) => item.type === 'file')
@@ -366,7 +397,7 @@ export function FileManager({
       currentSelection: selectedLocalPaths,
       event,
       itemPath: item.path,
-      rows: localItems
+      rows: visibleLocalItems
     })
     setSelectedLocalPaths(selected)
     setLocalAnchorPath(item.path)
@@ -382,7 +413,7 @@ export function FileManager({
       currentSelection: selectedRemotePaths,
       event,
       itemPath: item.path,
-      rows: activeSession.remoteFiles
+      rows: sortedRemoteRows
     })
     setSelectedRemotePaths(selected)
     setRemoteAnchorPath(item.path)
@@ -400,7 +431,7 @@ export function FileManager({
     }
     setSelectedLocalPaths(mergeUnique([
       ...session.basePaths,
-      ...rangePaths(localItems, session.startPath, item.path)
+      ...rangePaths(visibleLocalItems, session.startPath, item.path)
     ]))
   }
 
@@ -416,7 +447,7 @@ export function FileManager({
     }
     setSelectedRemotePaths(mergeUnique([
       ...session.basePaths,
-      ...rangePaths(activeSession.remoteFiles, session.startPath, item.path)
+      ...rangePaths(sortedRemoteRows, session.startPath, item.path)
     ]))
   }
 
@@ -543,7 +574,25 @@ export function FileManager({
         </span>
         {activeView === 'file' ? (
           <div className="file-tab-actions">
+            <button
+              aria-pressed={isPanelCollapsed}
+              className={isPanelCollapsed ? 'active file-panel-collapse-button' : 'file-panel-collapse-button'}
+              title={isPanelCollapsed ? t.expandFileCommandPanel : t.collapseFileCommandPanel}
+              type="button"
+              onClick={onTogglePanelCollapsed}
+            >
+              <AppIcon name={isPanelCollapsed ? 'chevronUp' : 'chevronDown'} />
+            </button>
             <button title={t.refresh} type="button" disabled={!isRemoteConnected} onClick={onRefresh}><AppIcon name="refresh" /></button>
+            <button
+              aria-pressed={showHiddenFiles}
+              className={showHiddenFiles ? 'active' : ''}
+              title={showHiddenFiles ? t.hideHiddenFiles : t.showHiddenFiles}
+              type="button"
+              onClick={() => setShowHiddenFiles((prev) => !prev)}
+            >
+              <AppIcon name={showHiddenFiles ? 'eye' : 'eyeOff'} />
+            </button>
             {activeTab?.sessionType === 'ssh' ? (
               <button
                 aria-pressed={remoteFileAccessMode === 'root'}
@@ -563,11 +612,20 @@ export function FileManager({
           </div>
         ) : (
           <div className="file-tab-actions">
+            <button
+              aria-pressed={isPanelCollapsed}
+              className={isPanelCollapsed ? 'active file-panel-collapse-button' : 'file-panel-collapse-button'}
+              title={isPanelCollapsed ? t.expandFileCommandPanel : t.collapseFileCommandPanel}
+              type="button"
+              onClick={onTogglePanelCollapsed}
+            >
+              <AppIcon name={isPanelCollapsed ? 'chevronUp' : 'chevronDown'} />
+            </button>
             <button className="flat-button compact command-manager-launch" type="button" onClick={onOpenCommandManager}>{t.commandManager}</button>
           </div>
         )}
       </div>
-      {activeView === 'command' ? (
+      {!isPanelCollapsed ? (activeView === 'command' ? (
         <CommandCenter
           activeTab={activeTab}
           commandFolders={commandFolders}
@@ -630,7 +688,7 @@ export function FileManager({
           >
             <LocalFileTable
               cutPaths={localCutPaths}
-              rows={localItems}
+              rows={visibleLocalItems}
               selectedPaths={selectedLocalPaths}
               onDragItem={(event, item) => {
                 event.dataTransfer.effectAllowed = 'copy'
@@ -673,7 +731,7 @@ export function FileManager({
                   currentSelection: selectedLocalPaths,
                   event,
                   itemPath: item.path,
-                  rows: localItems
+                  rows: visibleLocalItems
                 }))
                 setLocalAnchorPath(startPath)
               }}
@@ -825,8 +883,8 @@ export function FileManager({
           </div>
         </div>
       </div>
-      )}
-      {contextMenu ? (
+      )) : null}
+      {!isPanelCollapsed && contextMenu ? (
         <FileContextMenu
           canChangePermissions={canChangeContextPermissions}
           canCopy={canCopyContextItems}

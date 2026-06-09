@@ -726,6 +726,11 @@ textarea:focus-visible,
   position: relative;
 }
 
+.transfer-strip.is-collapsed {
+  width: min(220px, calc(100vw - 32px));
+  padding: 0 8px;
+}
+
 .fs-shell.has-window-menubar .transfer-strip {
   grid-row: 4;
 }

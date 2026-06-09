@@ -371,14 +371,25 @@ export interface RemoteFileAccessOptions {
   sudoPassword?: string
 }
 
+export type ThemePreference = 'default-dark' | 'default-light'
+
+export type LocalePreference = 'zhCN' | 'enUS'
+
+export interface UiPreferences {
+  theme: ThemePreference
+  locale: LocalePreference
+  terminalFontFamily: string
+  terminalFontSize: number
+}
+
 export interface TermdockDesktopApi {
   platform: string
   appName: string
   isDesktop: boolean
   readClipboardText(): Promise<string>
   writeClipboardText(text: string): Promise<void>
-  getUiPreferences(): Promise<{ theme: 'default-dark' | 'default-light'; locale: 'zhCN' | 'enUS' }>
-  setUiPreferences(input: { theme?: 'default-dark' | 'default-light'; locale?: 'zhCN' | 'enUS' }): Promise<{ theme: 'default-dark' | 'default-light'; locale: 'zhCN' | 'enUS' }>
+  getUiPreferences(): Promise<UiPreferences>
+  setUiPreferences(input: Partial<UiPreferences>): Promise<UiPreferences>
   openConnectionManagerWindow(): Promise<void>
   openCommandManagerWindow(): Promise<void>
   openConnectionFormWindow(mode: ConnectionFormMode, profileId?: string): Promise<void>

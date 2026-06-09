@@ -31,6 +31,7 @@ export function TabBar({
   onOpenCommandManager,
   onOpenConnectionManager,
   onOpenLogsDirectory,
+  onOpenSettings,
   onOpenTabContext,
   onSetLocale,
   onSetTheme,
@@ -51,6 +52,7 @@ export function TabBar({
   onOpenCommandManager(): void
   onOpenConnectionManager(): void
   onOpenLogsDirectory(): void
+  onOpenSettings(): void
   onOpenTabContext(event: React.MouseEvent<HTMLDivElement>, target: TabContextTarget): void
   onSetLocale(locale: AppLocale): void
   onSetTheme(theme: ThemeMode): void
@@ -175,7 +177,7 @@ export function TabBar({
               { label: t.commandManager, action: onOpenCommandManager },
               { label: t.connectionManager, action: onOpenConnectionManager },
               { label: t.openLogsDirectory, action: onOpenLogsDirectory },
-              { label: t.settings, action: () => window.alert(t.notReady) }
+              { label: t.settings, action: onOpenSettings }
             ]}
             onClose={() => setToolsMenu(null)}
             position={toolsMenu}

@@ -13,6 +13,7 @@ import type {
   SshHostVerificationRequest,
   SshInteractionRequest,
   SshInteractionResponse,
+  UiPreferences,
   WorkspaceSnapshot,
   WorkspaceTab
 } from '@termdock/core'
@@ -32,6 +33,7 @@ import { AppIcon } from './features/common/AppIcon'
 import { ConfirmActionDialog } from './features/common/ConfirmActionDialog'
 import { TabBar, type OrderedTabEntry, type TabContextTarget } from './features/layout/TabBar'
 import { TabContextMenu } from './features/layout/TabContextMenu'
+import { SettingsModal } from './features/settings/SettingsModal'
 import { SystemSidebar } from './features/system/SystemSidebar'
 import { TransferBar } from './features/transfers/TransferBar'
 import { TransferPopover } from './features/transfers/TransferPopover'
@@ -44,6 +46,15 @@ const REMOTE_METHOD_ERROR_PREFIX = /Error invoking remote method '[^']+':\s*/i
 const THEME_STORAGE_KEY = 'termdock.theme'
 const LOCALE_STORAGE_KEY = 'termdock.locale'
 const MAIN_TAB_UI_STORAGE_KEY = 'termdock.main.tab-ui'
+const TRANSFER_BAR_COLLAPSED_STORAGE_KEY = 'termdock.transfer-bar.collapsed'
+const DEFAULT_UI_PREFERENCES: UiPreferences = {
+  theme: 'default-dark',
+  locale: 'zhCN',
+  terminalFontFamily: '"SF Mono", Menlo, Consolas, monospace',
+  terminalFontSize: 13
+}
+const TERMINAL_FONT_SIZE_MIN = 9
+const TERMINAL_FONT_SIZE_MAX = 28
 
 type ErrorDetails = {
   item?: RemoteFileItem
@@ -218,6 +229,34 @@ function readStoredLocale(): AppLocale {
   } catch {
     return defaultLocale
   }
+}
+
+function readStoredBoolean(key: string, fallback = false) {
+  if (typeof window === 'undefined') {
+    return fallback
+  }
+
+  try {
+    const value = window.localStorage.getItem(key)
+    if (value === 'true') {
+      return true
+    }
+    if (value === 'false') {
+      return false
+    }
+  } catch {
+    return fallback
+  }
+
+  return fallback
+}
+
+function normalizeTerminalFontSize(value: number) {
+  if (!Number.isFinite(value)) {
+    return DEFAULT_UI_PREFERENCES.terminalFontSize
+  }
+
+  return Math.min(TERMINAL_FONT_SIZE_MAX, Math.max(TERMINAL_FONT_SIZE_MIN, Math.round(value)))
 }
 
 function readStoredMainTabUiState(enabled: boolean): StoredMainTabUiState | null {
@@ -445,8 +484,15 @@ export function App() {
   const [sshInteraction, setSshInteraction] = useState<SshInteractionRequest | null>(null)
   const [sshInteractionError, setSshInteractionError] = useState<string | null>(null)
   const [showTransfers, setShowTransfers] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [isTransferBarCollapsed, setIsTransferBarCollapsed] = useState(() => readStoredBoolean(TRANSFER_BAR_COLLAPSED_STORAGE_KEY))
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readInitialTheme(searchParams))
   const [locale, setLocaleState] = useState<AppLocale>(() => readInitialLocale(searchParams))
+  const [uiPreferences, setUiPreferences] = useState<UiPreferences>(() => ({
+    ...DEFAULT_UI_PREFERENCES,
+    theme: readInitialTheme(searchParams),
+    locale: readInitialLocale(searchParams)
+  }))
   const [closeConfirmDialog, setCloseConfirmDialog] = useState<{ isQuit: boolean; hasActiveConnections: boolean } | null>(null)
   const [shortcutCloseConfirm, setShortcutCloseConfirm] = useState<{
     tabId: string
@@ -518,12 +564,14 @@ export function App() {
 
   useEffect(() => {
     window.localStorage.setItem(THEME_STORAGE_KEY, themeMode)
+    setUiPreferences((prev) => ({ ...prev, theme: themeMode }))
     void desktopApi?.setUiPreferences({ theme: themeMode })
-  }, [themeMode])
+  }, [desktopApi, themeMode])
 
   useEffect(() => {
     setLocale(locale)
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale)
+    setUiPreferences((prev) => ({ ...prev, locale }))
     void desktopApi?.setUiPreferences({ locale })
     setLocalTabs((prev) => {
       let changed = false
@@ -549,7 +597,74 @@ export function App() {
       })
       return changed ? next : prev
     })
-  }, [locale, workspace.tabs])
+  }, [desktopApi, locale, workspace.tabs])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TRANSFER_BAR_COLLAPSED_STORAGE_KEY, String(isTransferBarCollapsed))
+    } catch {
+      // Ignore persistence failures; the transfer bar can stay in-memory.
+    }
+  }, [isTransferBarCollapsed])
+
+  const updateUiPreferences = (input: Partial<UiPreferences>) => {
+    const nextPreferences: UiPreferences = {
+      ...uiPreferences,
+      ...input,
+      terminalFontFamily: typeof input.terminalFontFamily === 'string'
+        ? input.terminalFontFamily.trim() || DEFAULT_UI_PREFERENCES.terminalFontFamily
+        : uiPreferences.terminalFontFamily,
+      terminalFontSize: typeof input.terminalFontSize === 'number'
+        ? normalizeTerminalFontSize(input.terminalFontSize)
+        : uiPreferences.terminalFontSize
+    }
+
+    setUiPreferences(nextPreferences)
+    if (input.theme) {
+      setThemeMode(input.theme)
+    }
+    if (input.locale) {
+      setLocaleState(input.locale)
+    }
+    void desktopApi?.setUiPreferences(nextPreferences).then((saved) => {
+      setUiPreferences(saved)
+    })
+  }
+
+  useEffect(() => {
+    const handleTerminalFontShortcut = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) {
+        return
+      }
+
+      const target = event.target
+      if (
+        target instanceof HTMLInputElement
+        || target instanceof HTMLTextAreaElement
+        || target instanceof HTMLSelectElement
+        || (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return
+      }
+
+      const key = event.key
+      if (key !== '+' && key !== '=' && key !== '-' && key !== '_' && key !== '0') {
+        return
+      }
+
+      event.preventDefault()
+      if (key === '0') {
+        updateUiPreferences({ terminalFontSize: DEFAULT_UI_PREFERENCES.terminalFontSize })
+        return
+      }
+
+      const delta = key === '-' || key === '_' ? -1 : 1
+      updateUiPreferences({ terminalFontSize: uiPreferences.terminalFontSize + delta })
+    }
+
+    window.addEventListener('keydown', handleTerminalFontShortcut)
+    return () => window.removeEventListener('keydown', handleTerminalFontShortcut)
+  }, [desktopApi, uiPreferences])
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
@@ -601,6 +716,26 @@ export function App() {
       .catch((err: Error) => reportError(setError, '获取工作区快照', err))
       .finally(() => setHasLoadedInitialSnapshot(true))
   }, [desktopApi, isFileEditorWindow])
+
+  useEffect(() => {
+    if (!desktopApi) {
+      return
+    }
+
+    desktopApi
+      .getUiPreferences()
+      .then((preferences) => {
+        setUiPreferences(preferences)
+        setThemeMode(preferences.theme)
+        setLocaleState(preferences.locale)
+      })
+      .catch(() => {
+        setUiPreferences((prev) => ({
+          ...DEFAULT_UI_PREFERENCES,
+          ...prev
+        }))
+      })
+  }, [desktopApi])
 
   useEffect(() => {
     if (!desktopApi) {
@@ -694,6 +829,7 @@ export function App() {
     const activeTransferCount = workspace.transfers.filter(isActiveTransfer).length
     if (activeTransferCount > previousActiveTransferCountRef.current) {
       setShowTransfers(true)
+      setIsTransferBarCollapsed(false)
     }
     previousActiveTransferCountRef.current = activeTransferCount
   }, [workspace.transfers])
@@ -2543,6 +2679,7 @@ export function App() {
               reportError(setError, t.openLogsDirectory, err)
             })
           }}
+          onOpenSettings={() => setShowSettings(true)}
           onOpenTabContext={(event, target) => {
             setTabContextMenu({ x: event.clientX, y: event.clientY, target })
           }}
@@ -2606,6 +2743,7 @@ export function App() {
               tabs={workspace.tabs}
               commandFolders={workspace.commandFolders || []}
               commandTemplates={workspace.commandTemplates || []}
+              uiPreferences={uiPreferences}
               folders={workspace.folders || []}
               isBusy={isBusy}
               localItems={localItems}
@@ -2650,9 +2788,17 @@ export function App() {
 
         <TransferBar
           activeCount={activeTransferCount}
+          collapsed={isTransferBarCollapsed}
           fullWidth={!showSidebar}
           isPending={isBusy}
-          onOpen={() => setShowTransfers((prev) => !prev)}
+          onOpen={() => {
+            setIsTransferBarCollapsed(false)
+            setShowTransfers((prev) => !prev)
+          }}
+          onToggleCollapsed={() => {
+            setShowTransfers(false)
+            setIsTransferBarCollapsed((prev) => !prev)
+          }}
           transfers={workspace.transfers}
         />
 
@@ -2677,6 +2823,25 @@ export function App() {
               }}
               onClose={() => setShowTransfers(false)}
             />
+        ) : null}
+
+        {showSettings ? (
+          <SettingsModal
+            locale={locale}
+            preferences={uiPreferences}
+            theme={themeMode}
+            onClose={() => setShowSettings(false)}
+            onSave={(input) => {
+              updateUiPreferences(input)
+              setShowSettings(false)
+            }}
+            onSetLocale={(nextLocale) => {
+              updateUiPreferences({ locale: nextLocale })
+            }}
+            onSetTheme={(nextTheme) => {
+              updateUiPreferences({ theme: nextTheme })
+            }}
+          />
         ) : null}
 
         {rootAccessDialog ? (

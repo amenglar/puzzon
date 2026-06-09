@@ -10,6 +10,10 @@
   grid-template-rows: 1fr;
 }
 
+.session-workspace.file-panel-collapsed {
+  grid-template-rows: minmax(160px, 1fr) 25px;
+}
+
 .terminal-area {
   position: relative;
   min-height: 0;
@@ -156,6 +160,10 @@
   display: grid;
   grid-template-rows: 25px minmax(0, 1fr);
   min-height: 0;
+}
+
+.session-workspace.file-panel-collapsed .file-manager {
+  grid-template-rows: 25px;
 }
 
 .session-workspace.file-only .file-manager {
@@ -445,13 +453,49 @@
   grid-column: 1 / -1;
 }
 
-.transfer-summary-button {
+.transfer-strip.is-collapsed {
+  justify-self: end;
+  width: min(220px, calc(100vw - 32px));
+  padding: 0 8px;
+  gap: 6px;
+}
+
+.transfer-summary-button,
+.transfer-collapse-button {
   min-width: 0;
   height: 22px;
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font-size: 12px;
+}
+
+.transfer-summary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.transfer-strip.is-collapsed .transfer-summary-button {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+
+.transfer-summary-button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-collapse-button {
+  flex: 0 0 auto;
+  width: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
 }
 
 .transfer-popover {

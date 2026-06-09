@@ -859,14 +859,20 @@
 
 :root:not([data-theme]) .transfer-summary-button,
 :root[data-theme='default-dark'] .transfer-summary-button,
-:root[data-theme='default'] .transfer-summary-button {
+:root[data-theme='default'] .transfer-summary-button,
+:root:not([data-theme]) .transfer-collapse-button,
+:root[data-theme='default-dark'] .transfer-collapse-button,
+:root[data-theme='default'] .transfer-collapse-button {
   background: transparent;
   color: var(--text-muted);
 }
 
 :root:not([data-theme]) .transfer-summary-button:hover,
 :root[data-theme='default-dark'] .transfer-summary-button:hover,
-:root[data-theme='default'] .transfer-summary-button:hover {
+:root[data-theme='default'] .transfer-summary-button:hover,
+:root:not([data-theme]) .transfer-collapse-button:hover,
+:root[data-theme='default-dark'] .transfer-collapse-button:hover,
+:root[data-theme='default'] .transfer-collapse-button:hover {
   border-color: var(--border-light);
   background: var(--bg-hover);
   color: var(--text-main);
@@ -892,7 +898,10 @@
 :root[data-theme='default'] .transfer-segments button:hover,
 :root:not([data-theme]) .transfer-segments button.active,
 :root[data-theme='default-dark'] .transfer-segments button.active,
-:root[data-theme='default'] .transfer-segments button.active {
+:root[data-theme='default'] .transfer-segments button.active,
+:root:not([data-theme]) .settings-segmented button.active,
+:root[data-theme='default-dark'] .settings-segmented button.active,
+:root[data-theme='default'] .settings-segmented button.active {
   background: var(--selection-bg);
   color: var(--text-main);
   border-color: var(--border-dark);
@@ -1300,7 +1309,16 @@
 :root[data-theme='default'] .connection-form input,
 :root:not([data-theme]) .connection-form select,
 :root[data-theme='default-dark'] .connection-form select,
-:root[data-theme='default'] .connection-form select {
+:root[data-theme='default'] .connection-form select,
+:root:not([data-theme]) .settings-field input,
+:root[data-theme='default-dark'] .settings-field input,
+:root[data-theme='default'] .settings-field input,
+:root:not([data-theme]) .settings-segmented button,
+:root[data-theme='default-dark'] .settings-segmented button,
+:root[data-theme='default'] .settings-segmented button,
+:root:not([data-theme]) .settings-terminal-preview,
+:root[data-theme='default-dark'] .settings-terminal-preview,
+:root[data-theme='default'] .settings-terminal-preview {
   background: var(--bg-main);
   color: var(--text-main);
 }
