@@ -237,6 +237,12 @@ function looksLikeShellPrompt(line: string) {
   ].some((pattern) => pattern.test(line))
 }
 
+function filterTerminalDeviceResponses(data: string) {
+  return data
+    .replace(/\x1b\[\??[0-9;]*c/g, '')
+    .replace(/(?:^|(?<=[\r\n]))(?:\??[0-9]+;)*[0-9]+c(?=$|[\r\n])/g, '')
+}
+
 export function TerminalView({
   tabId,
   bootText,
@@ -824,12 +830,16 @@ export function TerminalView({
     }
 
     const onDataDispose = terminal.onData((data) => {
-      if (data.includes('\r') || data.includes('\n')) {
+      const filteredData = filterTerminalDeviceResponses(data)
+      if (!filteredData) {
+        return
+      }
+      if (filteredData.includes('\r') || filteredData.includes('\n')) {
         awaitingCommandCompletionRef.current = true
       }
       clearEphemeralHighlight()
       setContextMenu(null)
-      void window.termdock?.writeTerminal(tabId, data)
+      void window.termdock?.writeTerminal(tabId, filteredData)
     })
 
     const onSelectionDispose = terminal.onSelectionChange(() => {
