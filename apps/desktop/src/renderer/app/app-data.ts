@@ -29,7 +29,7 @@ export const defaultForm: CreateProfileInput = {
   port: 22,
   username: '',
   group: '默认',
-  remotePath: '/',
+  remotePath: '~',
   note: '',
   password: '',
   privateKeyPath: '',

@@ -2,6 +2,18 @@ import { useState, type FormEvent } from 'react'
 import type { ConnectionFormMode, CreateProfileInput } from '@termdock/core'
 import { t } from '../../i18n'
 
+function getDefaultRemotePathForTypeChange(nextType: CreateProfileInput['type'], currentPath: string) {
+  if (nextType === 'ftp' && currentPath === '~') {
+    return '/'
+  }
+
+  if (nextType === 'ssh' && currentPath === '/') {
+    return '~'
+  }
+
+  return currentPath
+}
+
 export function ConnectionModal({
   errorMessage,
   groupOptions,
@@ -53,7 +65,8 @@ export function ConnectionModal({
                           ...prev,
                           type: nextType,
                           port: nextType === 'ftp' && prev.port === 22 ? 21 : nextType === 'ssh' && prev.port === 21 ? 22 : prev.port,
-                          authType: nextType === 'ssh' ? prev.authType ?? 'system' : 'password'
+                          authType: nextType === 'ssh' ? prev.authType ?? 'system' : 'password',
+                          remotePath: getDefaultRemotePathForTypeChange(nextType, prev.remotePath)
                         }))
                       }}
                     >
