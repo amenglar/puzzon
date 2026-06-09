@@ -560,10 +560,113 @@
   min-height: 96px;
 }
 
+.tmux-panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.sidebar-panel-head,
+.tmux-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sidebar-panel-head strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.sidebar-tool-button {
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sidebar-panel-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.tmux-session-list {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tmux-session-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.tmux-session-row div {
+  min-width: 0;
+}
+
+.tmux-session-row strong,
+.tmux-session-row span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tmux-session-row strong {
+  font-size: 12px;
+}
+
+.tmux-session-row span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .disk-table {
   min-height: 0;
   overflow: auto;
   min-width: 0;
+}
+
+.disk-table.is-collapsed {
+  overflow: hidden;
+}
+
+.disk-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-light);
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.disk-toggle strong {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .disk-head,

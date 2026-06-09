@@ -14,6 +14,7 @@ import type {
   SystemMetrics,
   SshProfile,
   SshSessionController,
+  TmuxStatus,
   TransferProgress
 } from '@termdock/core'
 import { BaseFileSessionController } from './base-file-session-controller.js'
@@ -359,6 +360,59 @@ export class LiveSshSessionController extends BaseFileSessionController implemen
       this.shellStream.setWindow(rows, cols, Math.max(0, Math.floor(height)), Math.max(0, Math.floor(width)))
     } else {
       this.pendingResize = { cols, rows, width, height }
+    }
+  }
+
+  async getTmuxStatus(): Promise<TmuxStatus> {
+    const profile = this.profile as SshProfile
+    if (profile.enableExecChannel === false) {
+      return {
+        available: false,
+        sessions: [],
+        error: 'Exec Channel disabled'
+      }
+    }
+
+    try {
+      await this.execCommand('sh -lc "command -v tmux >/dev/null 2>&1"')
+    } catch {
+      return {
+        available: false,
+        sessions: []
+      }
+    }
+
+    try {
+      const output = await this.execCommand(
+        'sh',
+        { allowNonZeroWithStdout: true },
+        false,
+        "tmux list-sessions -F '#{session_name}\t#{session_windows}\t#{session_attached}' 2>/dev/null\n"
+      )
+      const sessions = output
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [name = '', rawWindows = '0', rawAttached = '0'] = line.split('\t')
+          return {
+            name,
+            windows: Number(rawWindows) || 0,
+            attached: Number(rawAttached) > 0
+          }
+        })
+        .filter((session) => session.name)
+
+      return {
+        available: true,
+        sessions
+      }
+    } catch (error) {
+      return {
+        available: true,
+        sessions: [],
+        error: error instanceof Error ? error.message : String(error)
+      }
     }
   }
 

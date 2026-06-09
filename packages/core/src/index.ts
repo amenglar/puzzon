@@ -366,6 +366,18 @@ export interface TerminalStatePayload {
   connected: boolean
 }
 
+export interface TmuxSessionSummary {
+  name: string
+  windows: number
+  attached: boolean
+}
+
+export interface TmuxStatus {
+  available: boolean
+  sessions: TmuxSessionSummary[]
+  error?: string
+}
+
 export interface RemoteFileAccessOptions {
   sudoUser?: string
   sudoPassword?: string
@@ -447,6 +459,7 @@ export interface TermdockDesktopApi {
   setRemoteFileAccessMode(tabId: string, mode: 'user' | 'root', options?: RemoteFileAccessOptions): Promise<WorkspaceSnapshot>
   writeTerminal(tabId: string, data: string): Promise<void>
   resizeTerminal(tabId: string, cols: number, rows: number, width: number, height: number): Promise<void>
+  getTmuxStatus(tabId: string): Promise<TmuxStatus>
   openRemotePath(tabId: string, targetPath: string): Promise<WorkspaceSnapshot>
   readRemoteFile(tabId: string, targetPath: string, encoding?: string): Promise<string>
   writeRemoteFile(tabId: string, targetPath: string, content: string, encoding?: string): Promise<WorkspaceSnapshot>
@@ -480,6 +493,7 @@ export interface ShellSessionController extends SessionController {
   getTerminalTranscript(): string
   write(data: string): Promise<void>
   resize(cols: number, rows: number, width: number, height: number): Promise<void>
+  getTmuxStatus(): Promise<TmuxStatus>
 }
 
 export interface FileSessionController extends SessionController {

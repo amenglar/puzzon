@@ -668,6 +668,17 @@ export class WorkspaceService {
     await controller.resize(cols, rows, width, height)
   }
 
+  async getTmuxStatus(tabId: string) {
+    const controller = this.sessionRuntime.getController(tabId)
+    if (!controller || controller.type !== 'ssh') {
+      return {
+        available: false,
+        sessions: []
+      }
+    }
+    return controller.getTmuxStatus()
+  }
+
   async openRemotePath(tabId: string, targetPath: string): Promise<WorkspaceSnapshot> {
     await this.sessionRuntime.openRemotePath(tabId, targetPath)
     return this.getSnapshot()

@@ -337,8 +337,21 @@
 
 :root:not([data-theme]) .disk-table,
 :root[data-theme='default-dark'] .disk-table,
-:root[data-theme='default'] .disk-table {
+:root[data-theme='default'] .disk-table,
+:root:not([data-theme]) .tmux-panel,
+:root[data-theme='default-dark'] .tmux-panel,
+:root[data-theme='default'] .tmux-panel {
   background: var(--bg-card);
+}
+
+:root:not([data-theme]) .disk-toggle,
+:root[data-theme='default-dark'] .disk-toggle,
+:root[data-theme='default'] .disk-toggle,
+:root:not([data-theme]) .sidebar-tool-button,
+:root[data-theme='default-dark'] .sidebar-tool-button,
+:root[data-theme='default'] .sidebar-tool-button {
+  background: var(--bg-main);
+  color: var(--text-main);
 }
 
 :root:not([data-theme]) .disk-head,

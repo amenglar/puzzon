@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ConnectionProfile, NetworkSamplePoint, SessionSnapshot, SystemMetrics } from '@termdock/core'
+import type { ConnectionProfile, NetworkSamplePoint, SessionSnapshot, SystemMetrics, TmuxStatus } from '@termdock/core'
 import { copyText } from '../../app/app-utils'
 import { getLocale, t } from '../../i18n'
 
@@ -12,24 +12,39 @@ function parseMemory(memStr: string): number {
   return val / 1024
 }
 
+function shellQuote(value: string) {
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
+
 export function SystemSidebar({
   activeProfile,
   activeSession,
+  activeTabId,
   collapsed,
+  onGetTmuxStatus,
   onOpenSystemInfo,
+  onSendTerminalInput,
   onToggleCollapsed
 }: {
   activeProfile: ConnectionProfile | null
   activeSession: SessionSnapshot | null
+  activeTabId: string | null
   collapsed: boolean
+  onGetTmuxStatus(tabId: string): Promise<TmuxStatus>
   onOpenSystemInfo(): void
+  onSendTerminalInput(tabId: string, input: string): Promise<void>
   onToggleCollapsed(): void
 }) {
   const [sortMode, setSortMode] = useState<'memory' | 'cpu' | 'command'>('cpu')
+  const [diskExpanded, setDiskExpanded] = useState(false)
+  const [tmuxStatus, setTmuxStatus] = useState<TmuxStatus | null>(null)
+  const [tmuxLoading, setTmuxLoading] = useState(false)
+  const [copiedTmuxCommand, setCopiedTmuxCommand] = useState<string | null>(null)
   const metrics = activeSession?.systemMetrics
   const internalIp = metrics?.ip || '-'
   const accessAddress = activeProfile?.host || activeSession?.accessHost || '-'
   const rows = activeSession?.systemMetrics?.diskRows ?? []
+  const canUseTmux = Boolean(activeTabId && activeProfile?.type === 'ssh' && activeSession?.connected)
 
   const sortedProcesses = useMemo(() => {
     const procs = [...(metrics?.topProcesses ?? [])]
@@ -48,6 +63,47 @@ export function SystemSidebar({
       return 0
     }).slice(0, 4)
   }, [metrics?.topProcesses, sortMode])
+
+  const refreshTmuxStatus = async () => {
+    if (!activeTabId || !canUseTmux) {
+      setTmuxStatus(null)
+      return
+    }
+
+    setTmuxLoading(true)
+    try {
+      setTmuxStatus(await onGetTmuxStatus(activeTabId))
+    } catch (error) {
+      setTmuxStatus({
+        available: false,
+        sessions: [],
+        error: error instanceof Error ? error.message : String(error)
+      })
+    } finally {
+      setTmuxLoading(false)
+    }
+  }
+
+  const sendTmuxCommand = async (command: string) => {
+    if (!activeTabId) {
+      return
+    }
+    await onSendTerminalInput(activeTabId, `${command}\r`)
+  }
+
+  const copyTmuxCommand = (command: string) => {
+    copyText(command)
+    setCopiedTmuxCommand(command)
+    window.setTimeout(() => setCopiedTmuxCommand(null), 1500)
+  }
+
+  useEffect(() => {
+    setTmuxStatus(null)
+    setCopiedTmuxCommand(null)
+    if (canUseTmux) {
+      void refreshTmuxStatus()
+    }
+  }, [activeTabId, canUseTmux])
 
   return (
     <div className={`system-sidebar-layout ${collapsed ? 'is-collapsed' : ''}`}>
@@ -108,13 +164,71 @@ export function SystemSidebar({
             <ProcessTable rows={sortedProcesses} />
             <NetworkPanel metrics={metrics} />
           </section>
-          <section className="disk-table">
-            <div className="disk-head"><span>{t.path}</span><span>{t.availableSize}</span></div>
-            {rows.length ? rows.map((row) => (
-              <div className="disk-row" key={row.path}><span>{row.path}</span><span>{row.usage}</span></div>
-            )) : Array.from({ length: 8 }).map((_, i) => (
-              <div className="disk-row" key={`empty-${i}`}><span></span><span></span></div>
-            ))}
+          {canUseTmux ? (
+            <section className="tmux-panel">
+              <div className="sidebar-panel-head">
+                <strong>{t.tmuxPanelTitle}</strong>
+                <button className="sidebar-tool-button" onClick={refreshTmuxStatus} type="button">
+                  {tmuxLoading ? t.updating : t.refresh}
+                </button>
+              </div>
+              {!tmuxStatus ? (
+                <p className="sidebar-panel-note">{tmuxLoading ? t.updating : t.tmuxDetectHint}</p>
+              ) : tmuxStatus.available ? (
+                <>
+                  {tmuxStatus.sessions.length ? (
+                    <div className="tmux-session-list">
+                      {tmuxStatus.sessions.map((session) => {
+                        const attachCommand = `tmux attach -t ${shellQuote(session.name)}`
+                        return (
+                          <div className="tmux-session-row" key={session.name}>
+                            <div>
+                              <strong>{session.name}</strong>
+                              <span>{session.windows} {t.tmuxWindowUnit}{session.attached ? ` · ${t.tmuxAttached}` : ''}</span>
+                            </div>
+                            <button className="sidebar-tool-button" onClick={() => sendTmuxCommand(attachCommand)} type="button">
+                              {t.tmuxSendAttach}
+                            </button>
+                            <button className="sidebar-tool-button" onClick={() => copyTmuxCommand(attachCommand)} type="button">
+                              {copiedTmuxCommand === attachCommand ? t.copied : t.copy}
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="sidebar-panel-note">{t.tmuxNoSessions}</p>
+                  )}
+                  <div className="tmux-actions">
+                    <button className="sidebar-tool-button" onClick={() => sendTmuxCommand('tmux new -s main')} type="button">
+                      {t.tmuxSendNewMain}
+                    </button>
+                    <button className="sidebar-tool-button" onClick={() => copyTmuxCommand('tmux new -s main')} type="button">
+                      {copiedTmuxCommand === 'tmux new -s main' ? t.copied : t.copy}
+                    </button>
+                  </div>
+                  <p className="sidebar-panel-note">{t.tmuxCurrentTerminalHint}</p>
+                </>
+              ) : (
+                <p className="sidebar-panel-note">{tmuxStatus.error || t.tmuxUnavailable}</p>
+              )}
+            </section>
+          ) : null}
+          <section className={`disk-table ${diskExpanded ? 'is-expanded' : 'is-collapsed'}`}>
+            <button className="disk-toggle" onClick={() => setDiskExpanded((prev) => !prev)} type="button">
+              <span>{t.fileSystems}</span>
+              <strong>{rows.length ? `${rows.length}` : '-'}</strong>
+            </button>
+            {diskExpanded ? (
+              <>
+                <div className="disk-head"><span>{t.path}</span><span>{t.availableSize}</span></div>
+                {rows.length ? rows.map((row) => (
+                  <div className="disk-row" key={row.path}><span>{row.path}</span><span>{row.usage}</span></div>
+                )) : Array.from({ length: 4 }).map((_, i) => (
+                  <div className="disk-row" key={`empty-${i}`}><span></span><span></span></div>
+                ))}
+              </>
+            ) : null}
           </section>
         </>
       ) : null}

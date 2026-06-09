@@ -2699,8 +2699,15 @@ export function App() {
             <SystemSidebar
               activeProfile={activeProfile}
               activeSession={activeSession}
+              activeTabId={activeTab?.id ?? null}
               collapsed={isSystemSidebarCollapsed}
+              onGetTmuxStatus={(tabId) => desktopApi
+                ? desktopApi.getTmuxStatus(tabId)
+                : Promise.resolve({ available: false, sessions: [] })}
               onOpenSystemInfo={handleOpenSystemInfo}
+              onSendTerminalInput={(tabId, input) => desktopApi
+                ? desktopApi.writeTerminal(tabId, input)
+                : Promise.resolve()}
               onToggleCollapsed={() => {
                 setIsSystemSidebarCollapsed((prev) => {
                   const nextCollapsed = !prev

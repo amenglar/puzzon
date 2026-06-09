@@ -103,6 +103,7 @@
 
 :root[data-theme='default-light'] .sys-card,
 :root[data-theme='default-light'] .disk-table,
+:root[data-theme='default-light'] .tmux-panel,
 :root[data-theme='default-light'] .process-table,
 :root[data-theme='default-light'] .quick-panel,
 :root[data-theme='default-light'] .modal-card,
@@ -131,6 +132,8 @@
 :root[data-theme='default-light'] .connection-form select,
 :root[data-theme='default-light'] .settings-field input,
 :root[data-theme='default-light'] .settings-field select,
+:root[data-theme='default-light'] .disk-toggle,
+:root[data-theme='default-light'] .sidebar-tool-button,
 :root[data-theme='default-light'] .settings-segmented button {
   background: #f7f8fa;
   border-color: var(--border-light);

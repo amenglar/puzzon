@@ -17,4 +17,8 @@ export function registerTerminalHandlers(services: IpcServices) {
   ipcMain.handle('terminal:resize', (_, tabId: string, cols: number, rows: number, width: number, height: number) =>
     workspaceService.resizeTerminal(tabId, cols, rows, width, height)
   )
+
+  ipcMain.handle('terminal:tmuxStatus', (_, tabId: string) =>
+    workspaceService.getTmuxStatus(tabId)
+  )
 }
