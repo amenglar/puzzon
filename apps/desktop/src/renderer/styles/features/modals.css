@@ -493,7 +493,8 @@
   font-weight: 500;
 }
 
-.settings-field input {
+.settings-field input,
+.settings-field select {
   width: 100%;
   height: 32px;
   min-width: 0;

@@ -130,6 +130,7 @@
 :root[data-theme='default-light'] .connection-form input,
 :root[data-theme='default-light'] .connection-form select,
 :root[data-theme='default-light'] .settings-field input,
+:root[data-theme='default-light'] .settings-field select,
 :root[data-theme='default-light'] .settings-segmented button {
   background: #f7f8fa;
   border-color: var(--border-light);
