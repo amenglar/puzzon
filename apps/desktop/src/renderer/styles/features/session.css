@@ -38,10 +38,16 @@
   bottom: var(--file-panel-height, 300px);
   left: 0;
   z-index: 20;
-  height: 8px;
-  transform: translateY(50%);
+  height: 3px;
+  transform: translateY(1px);
   cursor: row-resize;
   border: 0;
+}
+
+.session-split-resizer::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
 }
 
 .terminal-host {
