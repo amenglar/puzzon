@@ -40,11 +40,14 @@ export function SystemSidebar({
   const [tmuxStatus, setTmuxStatus] = useState<TmuxStatus | null>(null)
   const [tmuxLoading, setTmuxLoading] = useState(false)
   const [copiedTmuxCommand, setCopiedTmuxCommand] = useState<string | null>(null)
+  const [tmuxDetailsOpen, setTmuxDetailsOpen] = useState(false)
   const metrics = activeSession?.systemMetrics
   const internalIp = metrics?.ip || '-'
   const accessAddress = activeProfile?.host || activeSession?.accessHost || '-'
   const rows = activeSession?.systemMetrics?.diskRows ?? []
   const canUseTmux = Boolean(activeTabId && activeProfile?.type === 'ssh' && activeSession?.connected)
+  const tmuxSessionCount = tmuxStatus?.sessions.length ?? 0
+  const tmuxAttachedCount = tmuxStatus?.sessions.filter((session) => session.attached).length ?? 0
 
   const sortedProcesses = useMemo(() => {
     const procs = [...(metrics?.topProcesses ?? [])]
@@ -88,6 +91,9 @@ export function SystemSidebar({
     if (!activeTabId) {
       return
     }
+    if (!window.confirm(t.tmuxSendConfirm)) {
+      return
+    }
     await onSendTerminalInput(activeTabId, `${command}\r`)
   }
 
@@ -100,6 +106,7 @@ export function SystemSidebar({
   useEffect(() => {
     setTmuxStatus(null)
     setCopiedTmuxCommand(null)
+    setTmuxDetailsOpen(false)
     if (canUseTmux) {
       void refreshTmuxStatus()
     }
@@ -176,30 +183,18 @@ export function SystemSidebar({
                 <p className="sidebar-panel-note">{tmuxLoading ? t.updating : t.tmuxDetectHint}</p>
               ) : tmuxStatus.available ? (
                 <>
-                  {tmuxStatus.sessions.length ? (
-                    <div className="tmux-session-list">
-                      {tmuxStatus.sessions.map((session) => {
-                        const attachCommand = `tmux attach -t ${shellQuote(session.name)}`
-                        return (
-                          <div className="tmux-session-row" key={session.name}>
-                            <div>
-                              <strong>{session.name}</strong>
-                              <span>{session.windows} {t.tmuxWindowUnit}{session.attached ? ` · ${t.tmuxAttached}` : ''}</span>
-                            </div>
-                            <button className="sidebar-tool-button" onClick={() => sendTmuxCommand(attachCommand)} type="button">
-                              {t.tmuxSendAttach}
-                            </button>
-                            <button className="sidebar-tool-button" onClick={() => copyTmuxCommand(attachCommand)} type="button">
-                              {copiedTmuxCommand === attachCommand ? t.copied : t.copy}
-                            </button>
-                          </div>
-                        )
-                      })}
+                  {tmuxSessionCount ? (
+                    <div className="tmux-summary">
+                      <span>{t.tmuxSessionCount.replace('{count}', String(tmuxSessionCount))}</span>
+                      <span>{t.tmuxAttachedCount.replace('{count}', String(tmuxAttachedCount))}</span>
                     </div>
                   ) : (
                     <p className="sidebar-panel-note">{t.tmuxNoSessions}</p>
                   )}
                   <div className="tmux-actions">
+                    <button className="sidebar-tool-button" disabled={!tmuxSessionCount} onClick={() => setTmuxDetailsOpen(true)} type="button">
+                      {t.tmuxViewSessions}
+                    </button>
                     <button className="sidebar-tool-button" onClick={() => sendTmuxCommand('tmux new -s main')} type="button">
                       {t.tmuxSendNewMain}
                     </button>
@@ -207,12 +202,21 @@ export function SystemSidebar({
                       {copiedTmuxCommand === 'tmux new -s main' ? t.copied : t.copy}
                     </button>
                   </div>
-                  <p className="sidebar-panel-note">{t.tmuxCurrentTerminalHint}</p>
                 </>
               ) : (
                 <p className="sidebar-panel-note">{tmuxStatus.error || t.tmuxUnavailable}</p>
               )}
             </section>
+          ) : null}
+          {tmuxDetailsOpen && tmuxStatus?.available ? (
+            <TmuxDetailsPopover
+              copiedCommand={copiedTmuxCommand}
+              onClose={() => setTmuxDetailsOpen(false)}
+              onCopyCommand={copyTmuxCommand}
+              onRefresh={refreshTmuxStatus}
+              onSendCommand={sendTmuxCommand}
+              sessions={tmuxStatus.sessions}
+            />
           ) : null}
           <section className={`disk-table ${diskExpanded ? 'is-expanded' : 'is-collapsed'}`}>
             <button className="disk-toggle" onClick={() => setDiskExpanded((prev) => !prev)} type="button">
@@ -257,6 +261,55 @@ function AddressLine({ label, value }: { label: string; value: string }) {
         {copied ? '已复制' : value}
       </strong>
     </div>
+  )
+}
+
+function TmuxDetailsPopover({
+  copiedCommand,
+  onClose,
+  onCopyCommand,
+  onRefresh,
+  onSendCommand,
+  sessions
+}: {
+  copiedCommand: string | null
+  onClose(): void
+  onCopyCommand(command: string): void
+  onRefresh(): void
+  onSendCommand(command: string): void
+  sessions: TmuxStatus['sessions']
+}) {
+  return (
+    <section className="tmux-details-popover">
+      <div className="tmux-details-head">
+        <strong>{t.tmuxSessions}</strong>
+        <div>
+          <button className="sidebar-tool-button" onClick={onRefresh} type="button">{t.refresh}</button>
+          <button className="icon-button" onClick={onClose} type="button">×</button>
+        </div>
+      </div>
+      <div className="tmux-details-list scrollbar-scroll">
+        {sessions.length ? sessions.map((session) => {
+          const attachCommand = `tmux attach -t ${shellQuote(session.name)}`
+          return (
+            <div className="tmux-details-row" key={session.name}>
+              <div>
+                <strong title={session.name}>{session.name}</strong>
+                {session.attached ? <span>{t.tmuxAttached}</span> : null}
+              </div>
+              <button className="sidebar-tool-button" onClick={() => onSendCommand(attachCommand)} type="button">
+                {t.tmuxSendAttach}
+              </button>
+              <button className="sidebar-tool-button" onClick={() => onCopyCommand(attachCommand)} type="button">
+                {copiedCommand === attachCommand ? t.copied : t.copy}
+              </button>
+            </div>
+          )
+        }) : (
+          <div className="tmux-details-empty">{t.tmuxNoSessions}</div>
+        )}
+      </div>
+    </section>
   )
 }
 

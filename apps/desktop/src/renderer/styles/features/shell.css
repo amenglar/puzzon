@@ -577,6 +577,10 @@
   min-width: 0;
 }
 
+.tmux-actions .sidebar-tool-button {
+  flex: 1 1 0;
+}
+
 .sidebar-panel-head strong {
   min-width: 0;
   overflow: hidden;
@@ -637,6 +641,103 @@
 .tmux-session-row span {
   color: var(--text-muted);
   font-size: 11px;
+}
+
+.tmux-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tmux-summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tmux-details-popover {
+  position: fixed;
+  left: calc(var(--sidebar-width, 214px) + 10px);
+  bottom: 34px;
+  z-index: 80;
+  display: grid;
+  grid-template-rows: max-content minmax(0, 1fr) max-content;
+  gap: 10px;
+  width: min(460px, calc(100vw - var(--sidebar-width, 214px) - 28px));
+  max-height: min(520px, calc(100vh - 96px));
+  min-height: 180px;
+  padding: 12px;
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-lg);
+  background: var(--popover-bg);
+  box-shadow: var(--popover-shadow);
+}
+
+.tmux-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tmux-details-head > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tmux-details-list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tmux-details-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  gap: 8px;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+
+.tmux-details-row > div {
+  min-width: 0;
+}
+
+.tmux-details-row strong,
+.tmux-details-row span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tmux-details-row strong {
+  font-size: 12px;
+}
+
+.tmux-details-row span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.tmux-details-empty {
+  display: grid;
+  place-items: center;
+  min-height: 92px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .disk-table {
