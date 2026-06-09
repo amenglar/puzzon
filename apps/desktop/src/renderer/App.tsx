@@ -51,7 +51,8 @@ const DEFAULT_UI_PREFERENCES: UiPreferences = {
   theme: 'default-dark',
   locale: 'zhCN',
   terminalFontFamily: '"SF Mono", Menlo, Consolas, monospace',
-  terminalFontSize: 13
+  terminalFontSize: 13,
+  terminalColorScheme: 'termdock'
 }
 const TERMINAL_FONT_SIZE_MIN = 9
 const TERMINAL_FONT_SIZE_MAX = 28
@@ -616,7 +617,8 @@ export function App() {
         : uiPreferences.terminalFontFamily,
       terminalFontSize: typeof input.terminalFontSize === 'number'
         ? normalizeTerminalFontSize(input.terminalFontSize)
-        : uiPreferences.terminalFontSize
+        : uiPreferences.terminalFontSize,
+      terminalColorScheme: input.terminalColorScheme ?? uiPreferences.terminalColorScheme
     }
 
     setUiPreferences(nextPreferences)

@@ -71,7 +71,7 @@ export function WorkspaceStage({
   tabs: WorkspaceTab[]
   commandFolders: CommandFolder[]
   commandTemplates: CommandTemplate[]
-  uiPreferences: Pick<UiPreferences, 'terminalFontFamily' | 'terminalFontSize'>
+  uiPreferences: Pick<UiPreferences, 'terminalFontFamily' | 'terminalFontSize' | 'terminalColorScheme'>
   folders: ConnectionFolder[]
   isBusy: boolean
   localItems: LocalFileItem[]

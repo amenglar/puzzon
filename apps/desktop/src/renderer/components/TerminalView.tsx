@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
+import type { TerminalColorScheme } from '@termdock/core'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
@@ -76,6 +77,134 @@ const TERMINAL_SEARCH_DECORATIONS = {
   activeMatchColorOverviewRuler: '#f3f4f6'
 }
 
+const TERMINAL_COLOR_SCHEMES: Record<Exclude<TerminalColorScheme, 'termdock'>, {
+  background: string
+  foreground: string
+  cursor: string
+  black: string
+  red: string
+  green: string
+  yellow: string
+  blue: string
+  magenta: string
+  cyan: string
+  white: string
+  brightBlack: string
+  brightRed: string
+  brightGreen: string
+  brightYellow: string
+  brightBlue: string
+  brightMagenta: string
+  brightCyan: string
+  brightWhite: string
+}> = {
+  'solarized-dark': {
+    background: '#002b36',
+    foreground: '#839496',
+    cursor: '#93a1a1',
+    black: '#073642',
+    red: '#dc322f',
+    green: '#859900',
+    yellow: '#b58900',
+    blue: '#268bd2',
+    magenta: '#d33682',
+    cyan: '#2aa198',
+    white: '#eee8d5',
+    brightBlack: '#002b36',
+    brightRed: '#cb4b16',
+    brightGreen: '#586e75',
+    brightYellow: '#657b83',
+    brightBlue: '#839496',
+    brightMagenta: '#6c71c4',
+    brightCyan: '#93a1a1',
+    brightWhite: '#fdf6e3'
+  },
+  dracula: {
+    background: '#282a36',
+    foreground: '#f8f8f2',
+    cursor: '#f8f8f2',
+    black: '#21222c',
+    red: '#ff5555',
+    green: '#50fa7b',
+    yellow: '#f1fa8c',
+    blue: '#bd93f9',
+    magenta: '#ff79c6',
+    cyan: '#8be9fd',
+    white: '#f8f8f2',
+    brightBlack: '#6272a4',
+    brightRed: '#ff6e6e',
+    brightGreen: '#69ff94',
+    brightYellow: '#ffffa5',
+    brightBlue: '#d6acff',
+    brightMagenta: '#ff92df',
+    brightCyan: '#a4ffff',
+    brightWhite: '#ffffff'
+  },
+  'one-dark': {
+    background: '#282c34',
+    foreground: '#abb2bf',
+    cursor: '#abb2bf',
+    black: '#282c34',
+    red: '#e06c75',
+    green: '#98c379',
+    yellow: '#e5c07b',
+    blue: '#61afef',
+    magenta: '#c678dd',
+    cyan: '#56b6c2',
+    white: '#abb2bf',
+    brightBlack: '#5c6370',
+    brightRed: '#e06c75',
+    brightGreen: '#98c379',
+    brightYellow: '#e5c07b',
+    brightBlue: '#61afef',
+    brightMagenta: '#c678dd',
+    brightCyan: '#56b6c2',
+    brightWhite: '#ffffff'
+  },
+  'gruvbox-dark': {
+    background: '#282828',
+    foreground: '#ebdbb2',
+    cursor: '#ebdbb2',
+    black: '#282828',
+    red: '#cc241d',
+    green: '#98971a',
+    yellow: '#d79921',
+    blue: '#458588',
+    magenta: '#b16286',
+    cyan: '#689d6a',
+    white: '#a89984',
+    brightBlack: '#928374',
+    brightRed: '#fb4934',
+    brightGreen: '#b8bb26',
+    brightYellow: '#fabd2f',
+    brightBlue: '#83a598',
+    brightMagenta: '#d3869b',
+    brightCyan: '#8ec07c',
+    brightWhite: '#ebdbb2'
+  },
+  nord: {
+    background: '#2e3440',
+    foreground: '#d8dee9',
+    cursor: '#d8dee9',
+    black: '#3b4252',
+    red: '#bf616a',
+    green: '#a3be8c',
+    yellow: '#ebcb8b',
+    blue: '#81a1c1',
+    magenta: '#b48ead',
+    cyan: '#88c0d0',
+    white: '#e5e9f0',
+    brightBlack: '#4c566a',
+    brightRed: '#bf616a',
+    brightGreen: '#a3be8c',
+    brightYellow: '#ebcb8b',
+    brightBlue: '#81a1c1',
+    brightMagenta: '#b48ead',
+    brightCyan: '#8fbcbb',
+    brightWhite: '#eceff4'
+  }
+}
+
 function trimTranscript(transcript: string) {
   if (transcript.length <= TERMINAL_TRANSCRIPT_LIMIT) {
     return transcript
@@ -114,6 +243,7 @@ export function TerminalView({
   connected = false,
   fontFamily = '"SF Mono", Menlo, Consolas, monospace',
   fontSize = 13,
+  colorScheme = 'termdock',
   onStatus
 }: {
   tabId: string
@@ -121,6 +251,7 @@ export function TerminalView({
   connected?: boolean
   fontFamily?: string
   fontSize?: number
+  colorScheme?: TerminalColorScheme
   onStatus?(message: string | null): void
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -174,20 +305,51 @@ export function TerminalView({
   const readColor = (name: string, fallback: string) =>
     getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 
-  const buildTerminalTheme = () => ({
-    background: readColor('--terminal-bg', '#1e1e1e'),
-    foreground: readColor('--terminal-text', '#e0e0e0'),
-    cursor: readColor('--terminal-text', '#e0e0e0'),
-    green: readColor('--success', '#39d98a'),
-    brightGreen: readColor('--success', '#52f2a0'),
-    blue: readColor('--accent-text', '#c8d0da'),
-    brightBlue: readColor('--text-main', '#f1f5f9'),
-    selectionBackground: readColor(
-      '--terminal-cmd-bg',
-      'rgba(148, 163, 184, 0.24)'
-    ),
-    selectionForeground: readColor('--terminal-text', '#e0e0e0')
-  })
+  const buildTermDockTheme = () => {
+    const foreground = readColor('--terminal-text', '#e0e0e0')
+    return {
+      background: readColor('--terminal-bg', '#1e1e1e'),
+      foreground,
+      cursor: foreground,
+      black: readColor('--terminal-bg', '#181818'),
+      red: readColor('--danger', '#ff5f57'),
+      green: readColor('--success', '#39d98a'),
+      yellow: readColor('--warning', '#ffcc00'),
+      blue: readColor('--accent-text', '#c8d0da'),
+      magenta: '#c084fc',
+      cyan: '#67e8f9',
+      white: foreground,
+      brightBlack: '#6b7280',
+      brightRed: readColor('--danger', '#ff7b72'),
+      brightGreen: readColor('--success', '#52f2a0'),
+      brightYellow: readColor('--warning', '#ffd866'),
+      brightBlue: readColor('--text-main', '#f1f5f9'),
+      brightMagenta: '#d8b4fe',
+      brightCyan: '#a5f3fc',
+      brightWhite: readColor('--text-main', '#f1f5f9'),
+      selectionBackground: readColor(
+        '--terminal-cmd-bg',
+        'rgba(148, 163, 184, 0.24)'
+      ),
+      selectionForeground: foreground
+    }
+  }
+
+  const buildTerminalTheme = () => {
+    if (colorScheme === 'termdock') {
+      return buildTermDockTheme()
+    }
+
+    const palette = TERMINAL_COLOR_SCHEMES[colorScheme]
+    return {
+      ...palette,
+      selectionBackground: readColor(
+        '--terminal-cmd-bg',
+        'rgba(148, 163, 184, 0.24)'
+      ),
+      selectionForeground: palette.foreground
+    }
+  }
 
   const applyTerminalTheme = () => {
     const terminal = terminalRef.current
@@ -880,7 +1042,7 @@ export function TerminalView({
     }
 
     applyTerminalTheme()
-  }, [findOpen, findQuery])
+  }, [colorScheme, findOpen, findQuery])
 
   useEffect(() => {
     const root = document.documentElement
@@ -894,7 +1056,7 @@ export function TerminalView({
     })
 
     return () => observer.disconnect()
-  }, [findOpen, findQuery])
+  }, [colorScheme, findOpen, findQuery])
 
   useEffect(() => {
     if (!findOpen) {

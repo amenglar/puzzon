@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { UiPreferences } from '@termdock/core'
+import type { TerminalColorScheme, UiPreferences } from '@termdock/core'
 import type { AppLocale } from '../../i18n'
 import { t } from '../../i18n'
 import type { ThemeMode } from '../../hooks/useThemeMode'
@@ -8,7 +8,16 @@ const TERMINAL_FONT_SIZE_MIN = 9
 const TERMINAL_FONT_SIZE_MAX = 28
 const DEFAULT_TERMINAL_FONT_FAMILY = '"SF Mono", Menlo, Consolas, monospace'
 const DEFAULT_TERMINAL_FONT_SIZE = 13
+const DEFAULT_TERMINAL_COLOR_SCHEME: TerminalColorScheme = 'termdock'
 const FONT_DETECTION_TEXT = 'TermDock_MWmw_0123456789'
+const TERMINAL_COLOR_SCHEME_OPTIONS: Array<{ label: string; value: TerminalColorScheme }> = [
+  { label: 'TermDock', value: 'termdock' },
+  { label: 'Solarized Dark', value: 'solarized-dark' },
+  { label: 'Dracula', value: 'dracula' },
+  { label: 'One Dark', value: 'one-dark' },
+  { label: 'Gruvbox Dark', value: 'gruvbox-dark' },
+  { label: 'Nord', value: 'nord' }
+]
 const TERMINAL_FONT_CANDIDATES = [
   { label: 'System Mono', value: DEFAULT_TERMINAL_FONT_FAMILY, family: 'SF Mono' },
   { label: 'SF Mono', value: '"SF Mono", Menlo, Consolas, monospace', family: 'SF Mono' },
@@ -102,27 +111,31 @@ export function SettingsModal({
   preferences: UiPreferences
   theme: ThemeMode
   onClose(): void
-  onSave(input: Pick<UiPreferences, 'terminalFontFamily' | 'terminalFontSize'>): void
+  onSave(input: Pick<UiPreferences, 'terminalFontFamily' | 'terminalFontSize' | 'terminalColorScheme'>): void
   onSetLocale(locale: AppLocale): void
   onSetTheme(theme: ThemeMode): void
 }) {
   const [terminalFontFamily, setTerminalFontFamily] = useState(preferences.terminalFontFamily)
   const [terminalFontSize, setTerminalFontSize] = useState(preferences.terminalFontSize)
+  const [terminalColorScheme, setTerminalColorScheme] = useState<TerminalColorScheme>(preferences.terminalColorScheme)
   const [terminalFontOptions, setTerminalFontOptions] = useState(() => getAvailableTerminalFonts(preferences.terminalFontFamily))
 
   useEffect(() => {
     setTerminalFontFamily(preferences.terminalFontFamily)
     setTerminalFontSize(preferences.terminalFontSize)
+    setTerminalColorScheme(preferences.terminalColorScheme)
     setTerminalFontOptions(getAvailableTerminalFonts(preferences.terminalFontFamily))
-  }, [preferences.terminalFontFamily, preferences.terminalFontSize])
+  }, [preferences.terminalColorScheme, preferences.terminalFontFamily, preferences.terminalFontSize])
 
   const canSave = terminalFontFamily.trim() !== preferences.terminalFontFamily
     || normalizeFontSize(terminalFontSize) !== preferences.terminalFontSize
+    || terminalColorScheme !== preferences.terminalColorScheme
 
   const save = () => {
     onSave({
       terminalFontFamily: terminalFontFamily.trim() || DEFAULT_TERMINAL_FONT_FAMILY,
-      terminalFontSize: normalizeFontSize(terminalFontSize)
+      terminalFontSize: normalizeFontSize(terminalFontSize),
+      terminalColorScheme
     })
   }
 
@@ -168,6 +181,18 @@ export function SettingsModal({
               <strong>{t.terminalSettings}</strong>
               <small>{t.terminalShortcutHint}</small>
             </header>
+            <label className="settings-field">
+              <span>{t.terminalColorScheme}</span>
+              <select
+                value={terminalColorScheme}
+                onChange={(event) => setTerminalColorScheme(event.target.value as TerminalColorScheme)}
+              >
+                {TERMINAL_COLOR_SCHEME_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <p className="settings-hint">{t.terminalColorSchemeHint}</p>
             <label className="settings-field">
               <span>{t.terminalFontFamily}</span>
               <select
@@ -235,10 +260,11 @@ export function SettingsModal({
             onClick={() => {
               setTerminalFontFamily(DEFAULT_TERMINAL_FONT_FAMILY)
               setTerminalFontSize(DEFAULT_TERMINAL_FONT_SIZE)
+              setTerminalColorScheme(DEFAULT_TERMINAL_COLOR_SCHEME)
             }}
             type="button"
           >
-            {t.resetTerminalFont}
+            {t.resetTerminalSettings}
           </button>
           <button className="flat-button" onClick={onClose} type="button">{t.cancel}</button>
           <button className="primary-button" disabled={!canSave} onClick={save} type="button">{t.save}</button>

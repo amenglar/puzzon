@@ -375,11 +375,14 @@ export type ThemePreference = 'default-dark' | 'default-light'
 
 export type LocalePreference = 'zhCN' | 'enUS'
 
+export type TerminalColorScheme = 'termdock' | 'solarized-dark' | 'dracula' | 'one-dark' | 'gruvbox-dark' | 'nord'
+
 export interface UiPreferences {
   theme: ThemePreference
   locale: LocalePreference
   terminalFontFamily: string
   terminalFontSize: number
+  terminalColorScheme: TerminalColorScheme
 }
 
 export interface TermdockDesktopApi {

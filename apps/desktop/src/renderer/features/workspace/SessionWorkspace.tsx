@@ -63,7 +63,7 @@ export function SessionWorkspace({
   remoteCutPaths: string[]
   commandFolders: CommandFolder[]
   commandTemplates: CommandTemplate[]
-  uiPreferences: Pick<UiPreferences, 'terminalFontFamily' | 'terminalFontSize'>
+  uiPreferences: Pick<UiPreferences, 'terminalFontFamily' | 'terminalFontSize' | 'terminalColorScheme'>
   isBusy: boolean
   onCopyItems(pane: 'local' | 'remote', items: Array<LocalFileItem | RemoteFileItem>): void
   onCutItems(pane: 'local' | 'remote', items: Array<LocalFileItem | RemoteFileItem>): void
@@ -287,6 +287,7 @@ export function SessionWorkspace({
             connected={activeSession.connected === true}
             fontFamily={uiPreferences.terminalFontFamily}
             fontSize={uiPreferences.terminalFontSize}
+            colorScheme={uiPreferences.terminalColorScheme}
           />
         </div>
       ) : null}

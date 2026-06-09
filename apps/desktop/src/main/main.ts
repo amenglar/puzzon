@@ -61,7 +61,8 @@ const DEFAULT_UI_PREFERENCES = {
   theme: 'default-dark',
   locale: 'zhCN',
   terminalFontFamily: '"SF Mono", Menlo, Consolas, monospace',
-  terminalFontSize: 13
+  terminalFontSize: 13,
+  terminalColorScheme: 'termdock'
 } as const
 
 let uiPreferences: UiPreferences = { ...DEFAULT_UI_PREFERENCES }
@@ -141,12 +142,21 @@ function normalizeUiPreferences(input?: Partial<UiPreferences> | null): UiPrefer
   const terminalFontSize = typeof input?.terminalFontSize === 'number' && Number.isFinite(input.terminalFontSize)
     ? Math.min(28, Math.max(9, Math.round(input.terminalFontSize)))
     : DEFAULT_UI_PREFERENCES.terminalFontSize
+  const terminalColorScheme = input?.terminalColorScheme === 'termdock'
+    || input?.terminalColorScheme === 'solarized-dark'
+    || input?.terminalColorScheme === 'dracula'
+    || input?.terminalColorScheme === 'one-dark'
+    || input?.terminalColorScheme === 'gruvbox-dark'
+    || input?.terminalColorScheme === 'nord'
+    ? input.terminalColorScheme
+    : DEFAULT_UI_PREFERENCES.terminalColorScheme
 
   return {
     theme: input?.theme === 'default-light' ? 'default-light' : 'default-dark',
     locale: input?.locale === 'enUS' ? 'enUS' : 'zhCN',
     terminalFontFamily,
-    terminalFontSize
+    terminalFontSize,
+    terminalColorScheme
   }
 }
 
