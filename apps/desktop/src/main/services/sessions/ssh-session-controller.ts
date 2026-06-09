@@ -363,6 +363,8 @@ export class LiveSshSessionController extends BaseFileSessionController implemen
   }
 
   async listRemoteFiles(): Promise<RemoteFileItem[]> {
+    await this.resolveCurrentHomeRemotePath()
+
     if (this.fileAccessMode === 'root') {
       return this.readRemoteDirectoryViaShell(this.currentRemotePath, new Error('Root file access mode enabled'))
     }
@@ -389,7 +391,7 @@ export class LiveSshSessionController extends BaseFileSessionController implemen
   }
 
   async openRemotePath(nextPath: string): Promise<RemoteFileItem[]> {
-    this.currentRemotePath = nextPath
+    this.currentRemotePath = await this.resolveRemotePath(nextPath)
     if (this.fileAccessMode === 'root') {
       return this.readRemoteDirectoryViaShell(this.currentRemotePath, new Error('Root file access mode enabled'))
     }
@@ -952,6 +954,23 @@ export class LiveSshSessionController extends BaseFileSessionController implemen
     }
 
     return rows
+  }
+
+  private async resolveCurrentHomeRemotePath() {
+    this.currentRemotePath = await this.resolveRemotePath(this.currentRemotePath)
+  }
+
+  private async resolveRemotePath(targetPath: string): Promise<string> {
+    if (targetPath === '~') {
+      return await this.resolveHomeRemotePath() ?? targetPath
+    }
+
+    if (targetPath.startsWith('~/')) {
+      const homePath = await this.resolveHomeRemotePath()
+      return homePath ? path.posix.join(homePath, targetPath.slice(2)) : targetPath
+    }
+
+    return targetPath
   }
 
   private async resolveHomeRemotePath(): Promise<string | null> {
