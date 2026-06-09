@@ -16,6 +16,16 @@ function shellQuote(value: string) {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
+function buildTmuxAttachCommand(sessionName: string) {
+  const target = shellQuote(sessionName)
+  return `if [ -n "$TMUX" ]; then tmux switch-client -t ${target}; else tmux attach -t ${target}; fi`
+}
+
+function buildTmuxNewCommand(sessionName: string) {
+  const target = shellQuote(sessionName)
+  return `if [ -n "$TMUX" ]; then tmux new-session -d -s ${target} 2>/dev/null; tmux switch-client -t ${target}; else tmux new -s ${target}; fi`
+}
+
 type MultiplexerSession = {
   name: string
   attached?: boolean
@@ -213,7 +223,7 @@ export function SystemSidebar({
                   copiedCommand={copiedMultiplexerCommand}
                   detectHint={t.tmuxDetectHint}
                   loading={tmuxLoading}
-                  newCommand="tmux new -s main"
+                  newCommand={buildTmuxNewCommand('main')}
                   noSessions={t.tmuxNoSessions}
                   onCopyCommand={copyMultiplexerCommand}
                   onOpenDetails={() => setMultiplexerDetailsOpen('tmux')}
@@ -242,13 +252,14 @@ export function SystemSidebar({
           </div>
           {multiplexerDetailsOpen === 'tmux' && tmuxStatus?.available ? (
             <MultiplexerDetailsPopover
-              attachCommand={(sessionName) => `tmux attach -t ${shellQuote(sessionName)}`}
+              attachCommand={buildTmuxAttachCommand}
               copiedCommand={copiedMultiplexerCommand}
               noSessions={t.tmuxNoSessions}
               onClose={() => setMultiplexerDetailsOpen(null)}
               onCopyCommand={copyMultiplexerCommand}
               onRefresh={refreshTmuxStatus}
               onSendCommand={sendMultiplexerCommand}
+              primaryActionLabel={t.enterOrSwitch}
               sessions={tmuxStatus.sessions}
               title={t.tmuxSessions}
             />
@@ -262,6 +273,7 @@ export function SystemSidebar({
               onCopyCommand={copyMultiplexerCommand}
               onRefresh={refreshZellijStatus}
               onSendCommand={sendMultiplexerCommand}
+              primaryActionLabel={t.attach}
               sessions={zellijStatus.sessions}
               title={t.zellijSessions}
             />
@@ -392,6 +404,7 @@ function MultiplexerDetailsPopover({
   onCopyCommand,
   onRefresh,
   onSendCommand,
+  primaryActionLabel,
   sessions,
   title
 }: {
@@ -402,6 +415,7 @@ function MultiplexerDetailsPopover({
   onCopyCommand(command: string): void
   onRefresh(): void
   onSendCommand(command: string): void
+  primaryActionLabel: string
   sessions: MultiplexerSession[]
   title: string
 }) {
@@ -424,7 +438,7 @@ function MultiplexerDetailsPopover({
                 {session.attached ? <span>{t.multiplexerAttached}</span> : null}
               </div>
               <button className="sidebar-tool-button" onClick={() => onSendCommand(command)} type="button">
-                {t.attach}
+                {primaryActionLabel}
               </button>
               <button className="sidebar-tool-button" onClick={() => onCopyCommand(command)} type="button">
                 {copiedCommand === command ? t.copied : t.copy}
