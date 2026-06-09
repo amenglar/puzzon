@@ -679,6 +679,17 @@ export class WorkspaceService {
     return controller.getTmuxStatus()
   }
 
+  async getZellijStatus(tabId: string) {
+    const controller = this.sessionRuntime.getController(tabId)
+    if (!controller || controller.type !== 'ssh') {
+      return {
+        available: false,
+        sessions: []
+      }
+    }
+    return controller.getZellijStatus()
+  }
+
   async openRemotePath(tabId: string, targetPath: string): Promise<WorkspaceSnapshot> {
     await this.sessionRuntime.openRemotePath(tabId, targetPath)
     return this.getSnapshot()

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ConnectionProfile, NetworkSamplePoint, SessionSnapshot, SystemMetrics, TmuxStatus } from '@termdock/core'
+import type { ConnectionProfile, NetworkSamplePoint, SessionSnapshot, SystemMetrics, TmuxStatus, ZellijStatus } from '@termdock/core'
 import { copyText } from '../../app/app-utils'
 import { getLocale, t } from '../../i18n'
 
@@ -16,12 +16,24 @@ function shellQuote(value: string) {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
+type MultiplexerSession = {
+  name: string
+  attached?: boolean
+}
+
+type MultiplexerStatus = {
+  available: boolean
+  sessions: MultiplexerSession[]
+  error?: string
+}
+
 export function SystemSidebar({
   activeProfile,
   activeSession,
   activeTabId,
   collapsed,
   onGetTmuxStatus,
+  onGetZellijStatus,
   onOpenSystemInfo,
   onSendTerminalInput,
   onToggleCollapsed
@@ -31,6 +43,7 @@ export function SystemSidebar({
   activeTabId: string | null
   collapsed: boolean
   onGetTmuxStatus(tabId: string): Promise<TmuxStatus>
+  onGetZellijStatus(tabId: string): Promise<ZellijStatus>
   onOpenSystemInfo(): void
   onSendTerminalInput(tabId: string, input: string): Promise<void>
   onToggleCollapsed(): void
@@ -38,16 +51,16 @@ export function SystemSidebar({
   const [sortMode, setSortMode] = useState<'memory' | 'cpu' | 'command'>('cpu')
   const [diskExpanded, setDiskExpanded] = useState(false)
   const [tmuxStatus, setTmuxStatus] = useState<TmuxStatus | null>(null)
+  const [zellijStatus, setZellijStatus] = useState<ZellijStatus | null>(null)
   const [tmuxLoading, setTmuxLoading] = useState(false)
-  const [copiedTmuxCommand, setCopiedTmuxCommand] = useState<string | null>(null)
-  const [tmuxDetailsOpen, setTmuxDetailsOpen] = useState(false)
+  const [zellijLoading, setZellijLoading] = useState(false)
+  const [copiedMultiplexerCommand, setCopiedMultiplexerCommand] = useState<string | null>(null)
+  const [multiplexerDetailsOpen, setMultiplexerDetailsOpen] = useState<'tmux' | 'zellij' | null>(null)
   const metrics = activeSession?.systemMetrics
   const internalIp = metrics?.ip || '-'
   const accessAddress = activeProfile?.host || activeSession?.accessHost || '-'
   const rows = activeSession?.systemMetrics?.diskRows ?? []
-  const canUseTmux = Boolean(activeTabId && activeProfile?.type === 'ssh' && activeSession?.connected)
-  const tmuxSessionCount = tmuxStatus?.sessions.length ?? 0
-  const tmuxAttachedCount = tmuxStatus?.sessions.filter((session) => session.attached).length ?? 0
+  const canUseMultiplexer = Boolean(activeTabId && activeProfile?.type === 'ssh' && activeSession?.connected)
 
   const sortedProcesses = useMemo(() => {
     const procs = [...(metrics?.topProcesses ?? [])]
@@ -68,7 +81,7 @@ export function SystemSidebar({
   }, [metrics?.topProcesses, sortMode])
 
   const refreshTmuxStatus = async () => {
-    if (!activeTabId || !canUseTmux) {
+    if (!activeTabId || !canUseMultiplexer) {
       setTmuxStatus(null)
       return
     }
@@ -87,30 +100,52 @@ export function SystemSidebar({
     }
   }
 
-  const sendTmuxCommand = async (command: string) => {
+  const refreshZellijStatus = async () => {
+    if (!activeTabId || !canUseMultiplexer) {
+      setZellijStatus(null)
+      return
+    }
+
+    setZellijLoading(true)
+    try {
+      setZellijStatus(await onGetZellijStatus(activeTabId))
+    } catch (error) {
+      setZellijStatus({
+        available: false,
+        sessions: [],
+        error: error instanceof Error ? error.message : String(error)
+      })
+    } finally {
+      setZellijLoading(false)
+    }
+  }
+
+  const sendMultiplexerCommand = async (command: string) => {
     if (!activeTabId) {
       return
     }
-    if (!window.confirm(t.tmuxSendConfirm)) {
+    if (!window.confirm(t.multiplexerSendConfirm)) {
       return
     }
     await onSendTerminalInput(activeTabId, `${command}\r`)
   }
 
-  const copyTmuxCommand = (command: string) => {
+  const copyMultiplexerCommand = (command: string) => {
     copyText(command)
-    setCopiedTmuxCommand(command)
-    window.setTimeout(() => setCopiedTmuxCommand(null), 1500)
+    setCopiedMultiplexerCommand(command)
+    window.setTimeout(() => setCopiedMultiplexerCommand(null), 1500)
   }
 
   useEffect(() => {
     setTmuxStatus(null)
-    setCopiedTmuxCommand(null)
-    setTmuxDetailsOpen(false)
-    if (canUseTmux) {
+    setZellijStatus(null)
+    setCopiedMultiplexerCommand(null)
+    setMultiplexerDetailsOpen(null)
+    if (canUseMultiplexer) {
       void refreshTmuxStatus()
+      void refreshZellijStatus()
     }
-  }, [activeTabId, canUseTmux])
+  }, [activeTabId, canUseMultiplexer])
 
   return (
     <div className={`system-sidebar-layout ${collapsed ? 'is-collapsed' : ''}`}>
@@ -139,90 +174,106 @@ export function SystemSidebar({
       </button>
       {!collapsed ? (
         <>
-          <section className="sys-card">
-            <div className="connection-summary">
-              <AddressLine label={t.privateIp} value={internalIp} />
-              <AddressLine label={t.accessAddress} value={accessAddress} />
-            </div>
-            <button className="system-title" onClick={onOpenSystemInfo} type="button">{t.systemInfo}</button>
-            <div className="metric-line"><span>{t.running}</span><strong className="value">{formatUptime(metrics?.uptime)}</strong></div>
-            <div className="metric-line"><span>{t.load}</span><strong className="value">{metrics?.load ?? '-'}</strong></div>
-            <Meter
-              label={t.cpu}
-              value={metrics?.cpuPercent ?? 0}
-              tone={getMetricTone(metrics?.cpuPercent ?? 0).replace('status-', '')}
-              caption=""
-              percent={metrics ? `${metrics.cpuPercent}%` : '-'}
-            />
-            <MemoryMeter metrics={metrics} />
-            <Meter
-              label={t.swap}
-              value={metrics?.swapPercent ?? 0}
-              tone={getMetricTone(metrics?.swapPercent ?? 0).replace('status-', '')}
-              caption={metrics?.swapUsage ?? '-'}
-              percent={metrics ? `${metrics.swapPercent}%` : '-'}
-              dotTone={getMetricTone(metrics?.swapPercent ?? 0)}
-            />
-            <div className="mini-tabs">
-              <span className={sortMode === 'memory' ? 'active' : ''} onClick={() => setSortMode('memory')}>{t.memory}</span>
-              <span className={sortMode === 'cpu' ? 'active' : ''} onClick={() => setSortMode('cpu')}>{t.cpu}</span>
-              <span className={sortMode === 'command' ? 'active' : ''} onClick={() => setSortMode('command')}>{t.command}</span>
-            </div>
-            <ProcessTable rows={sortedProcesses} />
-            <NetworkPanel metrics={metrics} />
-          </section>
-          {canUseTmux ? (
-            <section className="tmux-panel">
-              <div className="sidebar-panel-head">
-                <strong>{t.tmuxPanelTitle}</strong>
-                <button className="sidebar-tool-button" onClick={refreshTmuxStatus} type="button">
-                  {tmuxLoading ? t.updating : t.refresh}
-                </button>
+          <div className="system-sidebar-main scrollbar-scroll">
+            <section className="sys-card">
+              <div className="connection-summary">
+                <AddressLine label={t.privateIp} value={internalIp} />
+                <AddressLine label={t.accessAddress} value={accessAddress} />
               </div>
-              {!tmuxStatus ? (
-                <p className="sidebar-panel-note">{tmuxLoading ? t.updating : t.tmuxDetectHint}</p>
-              ) : tmuxStatus.available ? (
-                <>
-                  {tmuxSessionCount ? (
-                    <div className="tmux-summary">
-                      <span>{t.tmuxSessionCount.replace('{count}', String(tmuxSessionCount))}</span>
-                      <span>{t.tmuxAttachedCount.replace('{count}', String(tmuxAttachedCount))}</span>
-                    </div>
-                  ) : (
-                    <p className="sidebar-panel-note">{t.tmuxNoSessions}</p>
-                  )}
-                  <div className="tmux-actions">
-                    <button className="sidebar-tool-button" disabled={!tmuxSessionCount} onClick={() => setTmuxDetailsOpen(true)} type="button">
-                      {t.tmuxViewSessions}
-                    </button>
-                    <button className="sidebar-tool-button" onClick={() => sendTmuxCommand('tmux new -s main')} type="button">
-                      {t.tmuxSendNewMain}
-                    </button>
-                    <button className="sidebar-tool-button" onClick={() => copyTmuxCommand('tmux new -s main')} type="button">
-                      {copiedTmuxCommand === 'tmux new -s main' ? t.copied : t.copy}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <p className="sidebar-panel-note">{tmuxStatus.error || t.tmuxUnavailable}</p>
-              )}
+              <button className="system-title" onClick={onOpenSystemInfo} type="button">{t.systemInfo}</button>
+              <div className="metric-line"><span>{t.running}</span><strong className="value">{formatUptime(metrics?.uptime)}</strong></div>
+              <div className="metric-line"><span>{t.load}</span><strong className="value">{metrics?.load ?? '-'}</strong></div>
+              <Meter
+                label={t.cpu}
+                value={metrics?.cpuPercent ?? 0}
+                tone={getMetricTone(metrics?.cpuPercent ?? 0).replace('status-', '')}
+                caption=""
+                percent={metrics ? `${metrics.cpuPercent}%` : '-'}
+              />
+              <MemoryMeter metrics={metrics} />
+              <Meter
+                label={t.swap}
+                value={metrics?.swapPercent ?? 0}
+                tone={getMetricTone(metrics?.swapPercent ?? 0).replace('status-', '')}
+                caption={metrics?.swapUsage ?? '-'}
+                percent={metrics ? `${metrics.swapPercent}%` : '-'}
+                dotTone={getMetricTone(metrics?.swapPercent ?? 0)}
+              />
+              <div className="mini-tabs">
+                <span className={sortMode === 'memory' ? 'active' : ''} onClick={() => setSortMode('memory')}>{t.memory}</span>
+                <span className={sortMode === 'cpu' ? 'active' : ''} onClick={() => setSortMode('cpu')}>{t.cpu}</span>
+                <span className={sortMode === 'command' ? 'active' : ''} onClick={() => setSortMode('command')}>{t.command}</span>
+              </div>
+              <ProcessTable rows={sortedProcesses} />
+              <NetworkPanel metrics={metrics} />
             </section>
-          ) : null}
-          {tmuxDetailsOpen && tmuxStatus?.available ? (
-            <TmuxDetailsPopover
-              copiedCommand={copiedTmuxCommand}
-              onClose={() => setTmuxDetailsOpen(false)}
-              onCopyCommand={copyTmuxCommand}
+            {canUseMultiplexer ? (
+              <>
+                <MultiplexerPanel
+                  copiedCommand={copiedMultiplexerCommand}
+                  detectHint={t.tmuxDetectHint}
+                  loading={tmuxLoading}
+                  newCommand="tmux new -s main"
+                  noSessions={t.tmuxNoSessions}
+                  onCopyCommand={copyMultiplexerCommand}
+                  onOpenDetails={() => setMultiplexerDetailsOpen('tmux')}
+                  onRefresh={refreshTmuxStatus}
+                  onSendCommand={sendMultiplexerCommand}
+                  status={tmuxStatus}
+                  title={t.tmuxPanelTitle}
+                  unavailable={t.tmuxUnavailable}
+                />
+                <MultiplexerPanel
+                  copiedCommand={copiedMultiplexerCommand}
+                  detectHint={t.zellijDetectHint}
+                  loading={zellijLoading}
+                  newCommand="zellij attach --create main"
+                  noSessions={t.zellijNoSessions}
+                  onCopyCommand={copyMultiplexerCommand}
+                  onOpenDetails={() => setMultiplexerDetailsOpen('zellij')}
+                  onRefresh={refreshZellijStatus}
+                  onSendCommand={sendMultiplexerCommand}
+                  status={zellijStatus}
+                  title={t.zellijPanelTitle}
+                  unavailable={t.zellijUnavailable}
+                />
+              </>
+            ) : null}
+          </div>
+          {multiplexerDetailsOpen === 'tmux' && tmuxStatus?.available ? (
+            <MultiplexerDetailsPopover
+              attachCommand={(sessionName) => `tmux attach -t ${shellQuote(sessionName)}`}
+              copiedCommand={copiedMultiplexerCommand}
+              noSessions={t.tmuxNoSessions}
+              onClose={() => setMultiplexerDetailsOpen(null)}
+              onCopyCommand={copyMultiplexerCommand}
               onRefresh={refreshTmuxStatus}
-              onSendCommand={sendTmuxCommand}
+              onSendCommand={sendMultiplexerCommand}
               sessions={tmuxStatus.sessions}
+              title={t.tmuxSessions}
+            />
+          ) : null}
+          {multiplexerDetailsOpen === 'zellij' && zellijStatus?.available ? (
+            <MultiplexerDetailsPopover
+              attachCommand={(sessionName) => `zellij attach ${shellQuote(sessionName)}`}
+              copiedCommand={copiedMultiplexerCommand}
+              noSessions={t.zellijNoSessions}
+              onClose={() => setMultiplexerDetailsOpen(null)}
+              onCopyCommand={copyMultiplexerCommand}
+              onRefresh={refreshZellijStatus}
+              onSendCommand={sendMultiplexerCommand}
+              sessions={zellijStatus.sessions}
+              title={t.zellijSessions}
             />
           ) : null}
           <section className={`disk-table ${diskExpanded ? 'is-expanded' : 'is-collapsed'}`}>
-            <button className="disk-toggle" onClick={() => setDiskExpanded((prev) => !prev)} type="button">
+            <div className="disk-toggle">
               <span>{t.fileSystems}</span>
               <strong>{rows.length ? `${rows.length}` : '-'}</strong>
-            </button>
+              <button className="sidebar-tool-button" onClick={() => setDiskExpanded((prev) => !prev)} type="button">
+                {diskExpanded ? t.collapseSection : t.expandSection}
+              </button>
+            </div>
             {diskExpanded ? (
               <>
                 <div className="disk-head"><span>{t.path}</span><span>{t.availableSize}</span></div>
@@ -264,49 +315,124 @@ function AddressLine({ label, value }: { label: string; value: string }) {
   )
 }
 
-function TmuxDetailsPopover({
+function MultiplexerPanel({
   copiedCommand,
+  detectHint,
+  loading,
+  newCommand,
+  noSessions,
+  onCopyCommand,
+  onOpenDetails,
+  onRefresh,
+  onSendCommand,
+  status,
+  title,
+  unavailable
+}: {
+  copiedCommand: string | null
+  detectHint: string
+  loading: boolean
+  newCommand: string
+  noSessions: string
+  onCopyCommand(command: string): void
+  onOpenDetails(): void
+  onRefresh(): void
+  onSendCommand(command: string): void
+  status: MultiplexerStatus | null
+  title: string
+  unavailable: string
+}) {
+  const sessionCount = status?.sessions.length ?? 0
+  const attachedCount = status?.sessions.filter((session) => session.attached).length ?? 0
+
+  return (
+    <section className="multiplexer-panel">
+      <div className="sidebar-panel-head">
+        <strong>{title}</strong>
+        <button className="sidebar-tool-button" onClick={onRefresh} type="button">
+          {loading ? t.updating : t.refresh}
+        </button>
+      </div>
+      {!status ? (
+        <p className="sidebar-panel-note">{loading ? t.updating : detectHint}</p>
+      ) : status.available ? (
+        <>
+          {sessionCount ? (
+            <div className="multiplexer-summary">
+              <span>{t.multiplexerSessionCount.replace('{count}', String(sessionCount))}</span>
+              <span>{t.multiplexerAttachedCount.replace('{count}', String(attachedCount))}</span>
+            </div>
+          ) : (
+            <p className="sidebar-panel-note">{noSessions}</p>
+          )}
+          <div className="multiplexer-actions">
+            <button className="sidebar-tool-button" disabled={!sessionCount} onClick={onOpenDetails} type="button">
+              {t.view}
+            </button>
+            <button className="sidebar-tool-button" onClick={() => onSendCommand(newCommand)} type="button">
+              {t.new}
+            </button>
+            <button className="sidebar-tool-button" onClick={() => onCopyCommand(newCommand)} type="button">
+              {copiedCommand === newCommand ? t.copied : t.copy}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="sidebar-panel-note">{status.error || unavailable}</p>
+      )}
+    </section>
+  )
+}
+
+function MultiplexerDetailsPopover({
+  attachCommand,
+  copiedCommand,
+  noSessions,
   onClose,
   onCopyCommand,
   onRefresh,
   onSendCommand,
-  sessions
+  sessions,
+  title
 }: {
+  attachCommand(sessionName: string): string
   copiedCommand: string | null
+  noSessions: string
   onClose(): void
   onCopyCommand(command: string): void
   onRefresh(): void
   onSendCommand(command: string): void
-  sessions: TmuxStatus['sessions']
+  sessions: MultiplexerSession[]
+  title: string
 }) {
   return (
-    <section className="tmux-details-popover">
-      <div className="tmux-details-head">
-        <strong>{t.tmuxSessions}</strong>
+    <section className="multiplexer-details-popover">
+      <div className="multiplexer-details-head">
+        <strong>{title}</strong>
         <div>
           <button className="sidebar-tool-button" onClick={onRefresh} type="button">{t.refresh}</button>
           <button className="icon-button" onClick={onClose} type="button">×</button>
         </div>
       </div>
-      <div className="tmux-details-list scrollbar-scroll">
+      <div className="multiplexer-details-list scrollbar-scroll">
         {sessions.length ? sessions.map((session) => {
-          const attachCommand = `tmux attach -t ${shellQuote(session.name)}`
+          const command = attachCommand(session.name)
           return (
-            <div className="tmux-details-row" key={session.name}>
+            <div className="multiplexer-details-row" key={session.name}>
               <div>
                 <strong title={session.name}>{session.name}</strong>
-                {session.attached ? <span>{t.tmuxAttached}</span> : null}
+                {session.attached ? <span>{t.multiplexerAttached}</span> : null}
               </div>
-              <button className="sidebar-tool-button" onClick={() => onSendCommand(attachCommand)} type="button">
-                {t.tmuxSendAttach}
+              <button className="sidebar-tool-button" onClick={() => onSendCommand(command)} type="button">
+                {t.attach}
               </button>
-              <button className="sidebar-tool-button" onClick={() => onCopyCommand(attachCommand)} type="button">
-                {copiedCommand === attachCommand ? t.copied : t.copy}
+              <button className="sidebar-tool-button" onClick={() => onCopyCommand(command)} type="button">
+                {copiedCommand === command ? t.copied : t.copy}
               </button>
             </div>
           )
         }) : (
-          <div className="tmux-details-empty">{t.tmuxNoSessions}</div>
+          <div className="multiplexer-details-empty">{noSessions}</div>
         )}
       </div>
     </section>

@@ -338,6 +338,9 @@
 :root:not([data-theme]) .disk-table,
 :root[data-theme='default-dark'] .disk-table,
 :root[data-theme='default'] .disk-table,
+:root:not([data-theme]) .multiplexer-panel,
+:root[data-theme='default-dark'] .multiplexer-panel,
+:root[data-theme='default'] .multiplexer-panel,
 :root:not([data-theme]) .tmux-panel,
 :root[data-theme='default-dark'] .tmux-panel,
 :root[data-theme='default'] .tmux-panel {

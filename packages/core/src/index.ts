@@ -378,6 +378,17 @@ export interface TmuxStatus {
   error?: string
 }
 
+export interface ZellijSessionSummary {
+  name: string
+  attached?: boolean
+}
+
+export interface ZellijStatus {
+  available: boolean
+  sessions: ZellijSessionSummary[]
+  error?: string
+}
+
 export interface RemoteFileAccessOptions {
   sudoUser?: string
   sudoPassword?: string
@@ -460,6 +471,7 @@ export interface TermdockDesktopApi {
   writeTerminal(tabId: string, data: string): Promise<void>
   resizeTerminal(tabId: string, cols: number, rows: number, width: number, height: number): Promise<void>
   getTmuxStatus?(tabId: string): Promise<TmuxStatus>
+  getZellijStatus?(tabId: string): Promise<ZellijStatus>
   openRemotePath(tabId: string, targetPath: string): Promise<WorkspaceSnapshot>
   readRemoteFile(tabId: string, targetPath: string, encoding?: string): Promise<string>
   writeRemoteFile(tabId: string, targetPath: string, content: string, encoding?: string): Promise<WorkspaceSnapshot>
@@ -494,6 +506,7 @@ export interface ShellSessionController extends SessionController {
   write(data: string): Promise<void>
   resize(cols: number, rows: number, width: number, height: number): Promise<void>
   getTmuxStatus(): Promise<TmuxStatus>
+  getZellijStatus(): Promise<ZellijStatus>
 }
 
 export interface FileSessionController extends SessionController {

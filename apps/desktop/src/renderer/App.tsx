@@ -2705,6 +2705,10 @@ export function App() {
                 && typeof desktopApi.getTmuxStatus === 'function'
                 ? desktopApi.getTmuxStatus(tabId)
                 : Promise.resolve({ available: false, sessions: [], error: t.tmuxApiUnavailable })}
+              onGetZellijStatus={(tabId) => desktopApi
+                && typeof desktopApi.getZellijStatus === 'function'
+                ? desktopApi.getZellijStatus(tabId)
+                : Promise.resolve({ available: false, sessions: [], error: t.zellijApiUnavailable })}
               onOpenSystemInfo={handleOpenSystemInfo}
               onSendTerminalInput={(tabId, input) => desktopApi
                 ? desktopApi.writeTerminal(tabId, input)

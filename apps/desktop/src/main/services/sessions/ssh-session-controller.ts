@@ -15,7 +15,8 @@ import type {
   SshProfile,
   SshSessionController,
   TmuxStatus,
-  TransferProgress
+  TransferProgress,
+  ZellijStatus
 } from '@termdock/core'
 import { BaseFileSessionController } from './base-file-session-controller.js'
 import { buildMetricsCommand, parentRemotePath, parseSystemMetrics, toRemoteFileItem } from './session-file-utils.js'
@@ -400,6 +401,59 @@ export class LiveSshSessionController extends BaseFileSessionController implemen
             windows: Number(rawWindows) || 0,
             attached: Number(rawAttached) > 0
           }
+        })
+        .filter((session) => session.name)
+
+      return {
+        available: true,
+        sessions
+      }
+    } catch (error) {
+      return {
+        available: true,
+        sessions: [],
+        error: error instanceof Error ? error.message : String(error)
+      }
+    }
+  }
+
+  async getZellijStatus(): Promise<ZellijStatus> {
+    const profile = this.profile as SshProfile
+    if (profile.enableExecChannel === false) {
+      return {
+        available: false,
+        sessions: [],
+        error: 'Exec Channel disabled'
+      }
+    }
+
+    try {
+      await this.execCommand('sh -lc "command -v zellij >/dev/null 2>&1"')
+    } catch {
+      return {
+        available: false,
+        sessions: []
+      }
+    }
+
+    try {
+      const output = await this.execCommand(
+        'sh',
+        { allowNonZeroWithStdout: true },
+        false,
+        'zellij list-sessions 2>/dev/null\n'
+      )
+      const sessions = output
+        .split('\n')
+        .map((line) => line.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').trim())
+        .filter(Boolean)
+        .map((line) => {
+          const attached = /\b(attached|current)\b/i.test(line)
+          const name = line
+            .replace(/\s*\((?:attached|current)\)\s*$/i, '')
+            .replace(/\s+\[(?:attached|current)\]\s*$/i, '')
+            .trim()
+          return { name, attached }
         })
         .filter((session) => session.name)
 

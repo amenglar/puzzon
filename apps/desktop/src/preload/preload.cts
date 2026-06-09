@@ -137,6 +137,8 @@ const api: TermdockDesktopApi = {
     ipcRenderer.invoke('terminal:resize', tabId, cols, rows, width, height),
   getTmuxStatus: (tabId: string) =>
     ipcRenderer.invoke('terminal:tmuxStatus', tabId),
+  getZellijStatus: (tabId: string) =>
+    ipcRenderer.invoke('terminal:zellijStatus', tabId),
   openRemotePath: (tabId: string, targetPath: string): Promise<WorkspaceSnapshot> =>
     ipcRenderer.invoke('remoteFiles:openPath', tabId, targetPath),
   readRemoteFile: (tabId: string, targetPath: string, encoding?: string): Promise<string> =>

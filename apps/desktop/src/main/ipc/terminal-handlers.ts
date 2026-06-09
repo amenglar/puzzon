@@ -21,4 +21,8 @@ export function registerTerminalHandlers(services: IpcServices) {
   ipcMain.handle('terminal:tmuxStatus', (_, tabId: string) =>
     workspaceService.getTmuxStatus(tabId)
   )
+
+  ipcMain.handle('terminal:zellijStatus', (_, tabId: string) =>
+    workspaceService.getZellijStatus(tabId)
+  )
 }

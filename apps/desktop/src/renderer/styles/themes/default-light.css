@@ -103,6 +103,7 @@
 
 :root[data-theme='default-light'] .sys-card,
 :root[data-theme='default-light'] .disk-table,
+:root[data-theme='default-light'] .multiplexer-panel,
 :root[data-theme='default-light'] .tmux-panel,
 :root[data-theme='default-light'] .process-table,
 :root[data-theme='default-light'] .quick-panel,
