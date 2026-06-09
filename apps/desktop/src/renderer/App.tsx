@@ -2702,8 +2702,9 @@ export function App() {
               activeTabId={activeTab?.id ?? null}
               collapsed={isSystemSidebarCollapsed}
               onGetTmuxStatus={(tabId) => desktopApi
+                && typeof desktopApi.getTmuxStatus === 'function'
                 ? desktopApi.getTmuxStatus(tabId)
-                : Promise.resolve({ available: false, sessions: [] })}
+                : Promise.resolve({ available: false, sessions: [], error: t.tmuxApiUnavailable })}
               onOpenSystemInfo={handleOpenSystemInfo}
               onSendTerminalInput={(tabId, input) => desktopApi
                 ? desktopApi.writeTerminal(tabId, input)
