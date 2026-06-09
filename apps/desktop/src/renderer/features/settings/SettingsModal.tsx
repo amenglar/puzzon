@@ -51,11 +51,6 @@ function canRenderFontFamily(family: string) {
     return true
   }
 
-  const fontsApi = document.fonts
-  if (fontsApi?.check?.(`13px ${quoteFontFamily(family)}`)) {
-    return true
-  }
-
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
   if (!context) {

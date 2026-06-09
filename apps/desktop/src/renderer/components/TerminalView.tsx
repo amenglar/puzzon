@@ -521,9 +521,21 @@ export function TerminalView({
       return
     }
 
-    terminal.options.fontFamily = fontFamily
-    terminal.options.fontSize = fontSize
+    const visibleBufferSnapshot = snapshotTerminalBuffer(terminal)
+    terminal.options = {
+      ...terminal.options,
+      fontFamily,
+      fontSize
+    }
+    terminal.clearTextureAtlas()
     syncTerminalSize(fitAddon, terminal, { force: true, preserveVisibleBuffer: true })
+    if (visibleBufferSnapshot) {
+      renderedTranscriptRef.current = trimTranscript(visibleBufferSnapshot)
+      pendingWriteRef.current = ''
+      terminal.reset()
+      terminal.write(formatTerminalChunk(terminal, visibleBufferSnapshot))
+      suppressHydratedChunksUntilRef.current = Date.now() + 300
+    }
     terminal.refresh(0, Math.max(terminal.rows - 1, 0))
   }, [fontFamily, fontSize])
 
